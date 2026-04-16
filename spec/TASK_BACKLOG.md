@@ -12,12 +12,12 @@
 
 | ID | Priority | Task | Depends On | Status | Done Criteria |
 |---|---|---|---|---|---|
-| T001 | P0 | Initialize Go module and base directory structure | - | Todo | Buildable module exists with clear package layout. |
-| T002 | P0 | Implement config loader and env validation | T001 | Todo | Required vars validated, defaults applied, fail-fast behavior implemented. |
-| T003 | P0 | Create HTTP server and chi router setup | T001 | Todo | Server starts and routes are wired. |
-| T004 | P0 | Implement `GET /` handler with template rendering | T003 | Todo | Base UI page renders successfully. |
-| T005 | P0 | Implement `GET /healthz` liveness endpoint | T003 | Todo | Returns `200` when process is running and serving. |
-| T006 | P0 | Implement `GET /readyz` readiness endpoint | T003, T012 | Todo | Returns `200` only when OpenAI connectivity is available, else `503`. |
+| T001 | P0 | Initialize Go module and base directory structure | - | Done | Buildable module exists with clear package layout. |
+| T002 | P0 | Implement config loader and env validation | T001 | Done | Required vars validated, defaults applied, fail-fast behavior implemented. |
+| T003 | P0 | Create HTTP server and chi router setup | T001 | Done | Server starts and routes are wired. |
+| T004 | P0 | Implement `GET /` handler with template rendering | T003 | Done | Base UI page renders successfully. |
+| T005 | P0 | Implement `GET /healthz` liveness endpoint | T003 | Done | Returns `200` when process is running and serving. |
+| T006 | P0 | Implement `GET /readyz` readiness endpoint | T003, T012 | Done | Returns `200` only when OpenAI connectivity is available, else `503`. |
 | T007 | P0 | Implement multipart upload parser for single `image` file | T003 | Todo | Rejects missing/multiple files and supports required field name. |
 | T008 | P0 | Enforce MIME allowlist and max upload size | T007, T002 | Todo | Correctly returns `415`/`413` with mapped `error.code`. |
 | T009 | P0 | Implement safe image decode pipeline | T007 | Todo | Invalid/decode-failing images return `422 invalid_image`. |
