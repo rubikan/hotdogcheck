@@ -6,44 +6,676 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ .Title }}</title>
   <style>
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f4f4f5;
-      color: #18181b;
+    :root {
+      color-scheme: light;
+      --bg-primary: #f2f5f8;
+      --bg-secondary: #ffffff;
+      --bg-accent: linear-gradient(160deg, #fff7e8 0%, #f4fbff 48%, #ecfff4 100%);
+      --text-primary: #16212a;
+      --text-muted: #536170;
+      --drop-border: #b8c4cf;
+      --drop-border-active: #117ab8;
+      --drop-bg: #f8fbfd;
+      --drop-bg-active: #e8f4fc;
+      --surface-shadow: 0 18px 40px rgba(22, 33, 42, 0.12);
+      --error-bg: #fff1f1;
+      --error-text: #7b1a1a;
+      --spinner-main: #ca255f;
+      --spinner-muted: #ffd3dd;
+      --success: #15af19;
+      --danger: #c91212;
+      --banner-text: #ffffff;
     }
-    main {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg-primary: #0f1720;
+      --bg-secondary: #16222d;
+      --bg-accent: linear-gradient(160deg, #1a2733 0%, #16222d 55%, #152f1d 100%);
+      --text-primary: #e7f0f6;
+      --text-muted: #95a9b9;
+      --drop-border: #3d5365;
+      --drop-border-active: #58b4ff;
+      --drop-bg: #1a2935;
+      --drop-bg-active: #1f3a4e;
+      --surface-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+      --error-bg: #3c1f23;
+      --error-text: #ffc1c6;
+      --spinner-main: #f95a93;
+      --spinner-muted: #5e2b3f;
+      --success: #1ebe35;
+      --danger: #df2626;
+      --banner-text: #ffffff;
     }
-    .card {
-      width: min(640px, 100%);
-      background: #fff;
-      border: 1px solid #e4e4e7;
-      border-radius: 12px;
-      padding: 24px;
+
+    * {
       box-sizing: border-box;
     }
-    h1 {
-      margin: 0 0 8px;
-      font-size: 1.5rem;
-    }
-    p {
+
+    body {
       margin: 0;
-      color: #52525b;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      background: var(--bg-accent);
+      color: var(--text-primary);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .shell {
+      width: min(920px, 100%);
+      background: var(--bg-secondary);
+      border-radius: 18px;
+      box-shadow: var(--surface-shadow);
+      border: 1px solid rgba(112, 132, 150, 0.2);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(112, 132, 150, 0.2);
+      background: linear-gradient(120deg, rgba(17, 122, 184, 0.14), rgba(21, 174, 44, 0.08));
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .theme-toggle {
+      border: 1px solid rgba(112, 132, 150, 0.35);
+      background: transparent;
+      color: var(--text-primary);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .layout {
+      display: grid;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--drop-border);
+      border-radius: 16px;
+      background: var(--drop-bg);
+      padding: 22px;
+      text-align: center;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .dropzone.active {
+      border-color: var(--drop-border-active);
+      background: var(--drop-bg-active);
+    }
+
+    .dropzone p {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    .dropzone strong {
+      color: var(--text-primary);
+    }
+
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+      background: #117ab8;
+      transition: transform 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn.secondary {
+      background: #1b8b45;
+    }
+
+    .btn.retry {
+      background: #165ea7;
+    }
+
+    .help {
+      margin: 12px 0 0;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+
+    .preview-wrap {
+      display: none;
+      gap: 10px;
+    }
+
+    .preview-wrap.visible {
+      display: grid;
+    }
+
+    .preview-frame {
+      position: relative;
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(112, 132, 150, 0.3);
+      background: #0f141a;
+      min-height: 280px;
+      display: grid;
+      place-items: center;
+    }
+
+    .preview-image {
+      width: 100%;
+      height: auto;
+      display: block;
+      max-height: 68vh;
+      object-fit: contain;
+      transition: opacity 0.25s ease;
+    }
+
+    .preview-frame.evaluating .preview-image {
+      opacity: 0.44;
+    }
+
+    .evaluating-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      color: #ffffff;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+      font-weight: 800;
+    }
+
+    .preview-frame.evaluating .evaluating-overlay {
+      display: flex;
+    }
+
+    .spinner {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: 10px solid var(--spinner-muted);
+      border-top-color: var(--spinner-main);
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .result-banner {
+      position: absolute;
+      left: 0;
+      right: 0;
+      min-height: 72px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(1.35rem, 3vw, 2rem);
+      font-weight: 900;
+      color: var(--banner-text);
+      text-transform: none;
+      letter-spacing: 0.015em;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+      z-index: 2;
+    }
+
+    .result-banner.visible {
+      display: flex;
+    }
+
+    .result-banner.top {
+      top: 0;
+      background: var(--success);
+    }
+
+    .result-banner.bottom {
+      bottom: 0;
+      background: var(--danger);
+    }
+
+    .result-marker {
+      position: absolute;
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 2.7rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+      border: 4px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .result-banner.top .result-marker {
+      background: var(--success);
+      bottom: -43px;
+      left: calc(50% - 43px);
+    }
+
+    .result-banner.bottom .result-marker {
+      background: var(--danger);
+      top: -43px;
+      left: calc(50% - 43px);
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .status-text {
+      margin: 0;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .error-box {
+      display: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--error-bg);
+      color: var(--error-text);
+      font-weight: 700;
+    }
+
+    .error-box.visible {
+      display: block;
+    }
+
+    .hidden-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 12px;
+      }
+
+      .layout {
+        padding: 14px;
+      }
+
+      .title {
+        font-size: 1.2rem;
+      }
+
+      .preview-frame {
+        min-height: 220px;
+      }
     }
   </style>
 </head>
 <body>
-  <main>
-    <section class="card">
-      <h1>Hotdog Check</h1>
-      <p>Server is running. Upload and classification flow will be added in the next tasks.</p>
+  <main class="shell">
+    <header class="header">
+      <div>
+        <h1 class="title">Hotdog Check</h1>
+        <p class="subtitle">Upload one image to classify it as Hotdog or Not hotdog.</p>
+      </div>
+      <button id="theme-toggle" type="button" class="theme-toggle">Theme: System</button>
+    </header>
+
+    <section class="layout">
+      <div id="dropzone" class="dropzone">
+        <p><strong>Drop image here</strong> or use one of the buttons below</p>
+        <div class="controls">
+          <button id="select-btn" type="button" class="btn">Select Image</button>
+          <button id="camera-btn" type="button" class="btn secondary">Use Camera</button>
+        </div>
+        <p class="help">Supported: JPEG, PNG, WEBP, GIF, HEIC, HEIF, SVG</p>
+      </div>
+
+      <input id="file-input" class="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/svg+xml,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.svg">
+      <input id="camera-input" class="hidden-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/svg+xml,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.svg" capture="environment">
+
+      <article id="preview-wrap" class="preview-wrap">
+        <div id="preview-frame" class="preview-frame">
+          <img id="preview-image" class="preview-image" alt="Uploaded preview">
+
+          <div class="evaluating-overlay">
+            <div class="spinner" aria-hidden="true"></div>
+            <div>Evaluating...</div>
+          </div>
+
+          <div id="hotdog-banner" class="result-banner top">
+            Hotdog
+            <div class="result-marker">✓</div>
+          </div>
+
+          <div id="not-hotdog-banner" class="result-banner bottom">
+            Not hotdog
+            <div class="result-marker">✕</div>
+          </div>
+        </div>
+
+        <div class="status-row">
+          <p id="status-text" class="status-text">Waiting for image upload.</p>
+          <button id="retry-btn" type="button" class="btn retry" style="display:none;">Retry</button>
+        </div>
+      </article>
+
+      <div id="error-box" class="error-box"></div>
     </section>
   </main>
+
+  <script>
+    (function () {
+      const THEME_KEY = "theme_override";
+      const ACCEPTED_MIME = new Set([
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "image/heic",
+        "image/heif",
+        "image/svg+xml"
+      ]);
+
+      const dropzone = document.getElementById("dropzone");
+      const selectBtn = document.getElementById("select-btn");
+      const cameraBtn = document.getElementById("camera-btn");
+      const fileInput = document.getElementById("file-input");
+      const cameraInput = document.getElementById("camera-input");
+      const previewWrap = document.getElementById("preview-wrap");
+      const previewFrame = document.getElementById("preview-frame");
+      const previewImage = document.getElementById("preview-image");
+      const statusText = document.getElementById("status-text");
+      const retryBtn = document.getElementById("retry-btn");
+      const errorBox = document.getElementById("error-box");
+      const hotdogBanner = document.getElementById("hotdog-banner");
+      const notHotdogBanner = document.getElementById("not-hotdog-banner");
+      const themeToggle = document.getElementById("theme-toggle");
+
+      let currentFile = null;
+      let currentObjectURL = "";
+      const systemMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+      function setTheme(theme) {
+        const effective = theme === "system" ? (systemMedia.matches ? "dark" : "light") : theme;
+        document.documentElement.setAttribute("data-theme", effective);
+        themeToggle.textContent = theme === "system" ? "Theme: System" : ("Theme: " + (theme === "dark" ? "Dark" : "Light"));
+      }
+
+      function loadTheme() {
+        const stored = localStorage.getItem(THEME_KEY);
+        if (stored === "dark" || stored === "light") {
+          setTheme(stored);
+          return;
+        }
+        setTheme("system");
+      }
+
+      function toggleTheme() {
+        const current = localStorage.getItem(THEME_KEY);
+        if (current === "light") {
+          localStorage.setItem(THEME_KEY, "dark");
+          setTheme("dark");
+          return;
+        }
+        if (current === "dark") {
+          localStorage.removeItem(THEME_KEY);
+          setTheme("system");
+          return;
+        }
+        localStorage.setItem(THEME_KEY, "light");
+        setTheme("light");
+      }
+
+      function clearBanners() {
+        hotdogBanner.classList.remove("visible");
+        notHotdogBanner.classList.remove("visible");
+      }
+
+      function setEvaluating(isEvaluating) {
+        previewFrame.classList.toggle("evaluating", isEvaluating);
+      }
+
+      function setError(message) {
+        if (!message) {
+          errorBox.classList.remove("visible");
+          errorBox.textContent = "";
+          return;
+        }
+        errorBox.textContent = message;
+        errorBox.classList.add("visible");
+      }
+
+      function setStatus(message) {
+        statusText.textContent = message;
+      }
+
+      function normalizeErrorMessage(errorCode, fallbackMessage) {
+        switch (errorCode) {
+          case "unsupported_media_type":
+            return "Unsupported file type. Please upload a valid image format.";
+          case "file_too_large":
+            return "The image is too large. Please upload a smaller file.";
+          case "invalid_image":
+            return "The image could not be processed. Please try a different file.";
+          case "missing_image":
+          case "bad_request":
+            return "No valid image was provided. Please select one image.";
+          case "rate_limited":
+            return "Upload rate limit reached. Please wait and try again.";
+          case "upstream_rate_limited":
+            return "AI service rate limit reached. Please retry shortly.";
+          case "upstream_timeout":
+            return "AI service timed out. Please retry.";
+          case "upstream_error":
+            return "AI service is currently unavailable. Please retry.";
+          default:
+            return fallbackMessage || "Something went wrong. Please retry.";
+        }
+      }
+
+      function resetRetryButton() {
+        retryBtn.style.display = "none";
+      }
+
+      function showRetryButton() {
+        retryBtn.style.display = "inline-block";
+      }
+
+      function revokeObjectURL() {
+        if (currentObjectURL) {
+          URL.revokeObjectURL(currentObjectURL);
+          currentObjectURL = "";
+        }
+      }
+
+      function preparePreview(file) {
+        revokeObjectURL();
+        currentObjectURL = URL.createObjectURL(file);
+        previewImage.src = currentObjectURL;
+        previewWrap.classList.add("visible");
+      }
+
+      async function classifyCurrentFile() {
+        if (!currentFile) {
+          return;
+        }
+
+        clearBanners();
+        setError("");
+        resetRetryButton();
+        setStatus("Evaluating image...");
+        setEvaluating(true);
+
+        const formData = new FormData();
+        formData.append("image", currentFile, currentFile.name);
+
+        try {
+          const response = await fetch("/api/classify", {
+            method: "POST",
+            body: formData
+          });
+
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch (_err) {
+            payload = null;
+          }
+
+          if (!response.ok) {
+            const code = payload && payload.error ? payload.error.code : "";
+            const message = payload && payload.error ? payload.error.message : "";
+            setError(normalizeErrorMessage(code, message));
+            setStatus("Classification failed.");
+            showRetryButton();
+            return;
+          }
+
+          const result = payload && payload.result ? String(payload.result).toLowerCase() : "";
+          if (result === "hotdog") {
+            hotdogBanner.classList.add("visible");
+            setStatus("Result: Hotdog");
+            return;
+          }
+          if (result === "not_hotdog") {
+            notHotdogBanner.classList.add("visible");
+            setStatus("Result: Not hotdog");
+            return;
+          }
+
+          setError("Unexpected response from classifier.");
+          setStatus("Classification failed.");
+          showRetryButton();
+        } catch (_error) {
+          setError("Network error while contacting backend. Please retry.");
+          setStatus("Classification failed.");
+          showRetryButton();
+        } finally {
+          setEvaluating(false);
+        }
+      }
+
+      function isLikelyImage(file) {
+        if (!file) {
+          return false;
+        }
+        return ACCEPTED_MIME.has(file.type) || file.type.startsWith("image/");
+      }
+
+      function handleFile(file) {
+        if (!file) {
+          return;
+        }
+        if (!isLikelyImage(file)) {
+          setError("Selected file does not look like an image.");
+          setStatus("Waiting for valid image upload.");
+          return;
+        }
+
+        currentFile = file;
+        preparePreview(file);
+        classifyCurrentFile();
+      }
+
+      function onDrop(event) {
+        event.preventDefault();
+        dropzone.classList.remove("active");
+        if (!event.dataTransfer || !event.dataTransfer.files || event.dataTransfer.files.length === 0) {
+          return;
+        }
+        handleFile(event.dataTransfer.files[0]);
+      }
+
+      selectBtn.addEventListener("click", function () {
+        fileInput.click();
+      });
+
+      cameraBtn.addEventListener("click", function () {
+        cameraInput.click();
+      });
+
+      retryBtn.addEventListener("click", function () {
+        if (currentFile) {
+          classifyCurrentFile();
+        }
+      });
+
+      fileInput.addEventListener("change", function () {
+        if (fileInput.files && fileInput.files.length > 0) {
+          handleFile(fileInput.files[0]);
+        }
+        fileInput.value = "";
+      });
+
+      cameraInput.addEventListener("change", function () {
+        if (cameraInput.files && cameraInput.files.length > 0) {
+          handleFile(cameraInput.files[0]);
+        }
+        cameraInput.value = "";
+      });
+
+      dropzone.addEventListener("dragover", function (event) {
+        event.preventDefault();
+        dropzone.classList.add("active");
+      });
+
+      dropzone.addEventListener("dragleave", function () {
+        dropzone.classList.remove("active");
+      });
+
+      dropzone.addEventListener("drop", onDrop);
+      themeToggle.addEventListener("click", toggleTheme);
+
+      systemMedia.addEventListener("change", function () {
+        if (!localStorage.getItem(THEME_KEY)) {
+          setTheme("system");
+        }
+      });
+
+      window.addEventListener("beforeunload", revokeObjectURL);
+
+      setStatus("Waiting for image upload.");
+      loadTheme();
+    })();
+  </script>
 </body>
 </html>
 {{ end }}

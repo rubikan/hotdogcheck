@@ -4,13 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
+	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
 	"hotdogcheck/internal/config"
+	"hotdogcheck/internal/openai"
+	"hotdogcheck/internal/ratelimit"
 	"hotdogcheck/internal/upload"
 )
 
@@ -18,13 +24,19 @@ type readinessChecker interface {
 	Check(ctx context.Context) error
 }
 
+type imageClassifier interface {
+	Classify(ctx context.Context, pngData []byte) (*openai.Classification, error)
+}
+
 // Server bundles router handlers and dependencies.
 type Server struct {
-	config           config.Config
-	router           chi.Router
-	readiness        readinessChecker
-	templateRenderer *templateRenderer
-	uploadProcessor  *upload.Processor
+	config            config.Config
+	router            chi.Router
+	readiness         readinessChecker
+	classifier        imageClassifier
+	uploadRateLimiter *ratelimit.SlidingWindowLimiter
+	templateRenderer  *templateRenderer
+	uploadProcessor   *upload.Processor
 }
 
 // New initializes the HTTP server dependencies and routes.
@@ -35,11 +47,13 @@ func New(cfg config.Config, checker readinessChecker) (*Server, error) {
 	}
 
 	s := &Server{
-		config:           cfg,
-		router:           chi.NewRouter(),
-		readiness:        checker,
-		templateRenderer: renderer,
-		uploadProcessor:  upload.NewProcessor(cfg.MaxUploadMB),
+		config:            cfg,
+		router:            chi.NewRouter(),
+		readiness:         checker,
+		classifier:        openai.NewClassifier(cfg.OpenAIAPIKey, cfg.OpenAIModel, cfg.OpenAITimeoutSeconds, cfg.OpenAIMaxOutputTokens),
+		uploadRateLimiter: ratelimit.NewSlidingWindowLimiter(cfg.RateLimitUploadsPerWindow, cfg.RateLimitWindowSeconds),
+		templateRenderer:  renderer,
+		uploadProcessor:   upload.NewProcessor(cfg.MaxUploadMB),
 	}
 
 	s.registerRoutes()
@@ -55,6 +69,7 @@ func (s *Server) registerRoutes() {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
 	s.router.Use(middleware.Recoverer)
+	s.router.Use(requestLoggingMiddleware)
 
 	s.router.Get("/", s.handleIndex)
 	s.router.Get("/healthz", s.handleHealthz)
@@ -86,6 +101,17 @@ func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
+	clientIP := requestClientIP(r)
+	allowed, retryAfter := s.uploadRateLimiter.Allow(clientIP, time.Now().UTC())
+	if !allowed {
+		retryAfterSeconds := int(math.Ceil(retryAfter.Seconds()))
+		if retryAfterSeconds > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
+		}
+		writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Upload rate limit reached. Please retry later.")
+		return
+	}
+
 	result, err := s.uploadProcessor.Process(r)
 	if err != nil {
 		var requestErr *upload.RequestError
@@ -98,9 +124,38 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = result
+	classification, classifyErr := s.classifier.Classify(r.Context(), result.PNGData)
+	if classifyErr != nil {
+		var providerErr *openai.ClassifyError
+		if errors.As(classifyErr, &providerErr) {
+			writeError(w, r, providerErr.Status, providerErr.Code, providerErr.Message)
+			return
+		}
 
-	writeError(w, r, http.StatusNotImplemented, "internal_error", "Classification endpoint is not implemented yet.")
+		writeError(w, r, http.StatusInternalServerError, "internal_error", "Failed to classify image.")
+		return
+	}
+
+	requestID := middleware.GetReqID(r.Context())
+	writeJSON(w, http.StatusOK, map[string]string{
+		"result":     classification.Result,
+		"request_id": requestID,
+		"model":      classification.Model,
+	})
+}
+
+func requestClientIP(r *http.Request) string {
+	remoteAddr := strings.TrimSpace(r.RemoteAddr)
+	if remoteAddr == "" {
+		return "unknown"
+	}
+
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err == nil {
+		return host
+	}
+
+	return remoteAddr
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
