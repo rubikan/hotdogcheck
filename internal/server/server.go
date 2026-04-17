@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"hotdogcheck/internal/config"
+	"hotdogcheck/internal/upload"
 )
 
 type readinessChecker interface {
@@ -22,6 +24,7 @@ type Server struct {
 	router           chi.Router
 	readiness        readinessChecker
 	templateRenderer *templateRenderer
+	uploadProcessor  *upload.Processor
 }
 
 // New initializes the HTTP server dependencies and routes.
@@ -36,6 +39,7 @@ func New(cfg config.Config, checker readinessChecker) (*Server, error) {
 		router:           chi.NewRouter(),
 		readiness:        checker,
 		templateRenderer: renderer,
+		uploadProcessor:  upload.NewProcessor(cfg.MaxUploadMB),
 	}
 
 	s.registerRoutes()
@@ -55,7 +59,7 @@ func (s *Server) registerRoutes() {
 	s.router.Get("/", s.handleIndex)
 	s.router.Get("/healthz", s.handleHealthz)
 	s.router.Get("/readyz", s.handleReadyz)
-	s.router.Post("/api/classify", s.handleClassifyPlaceholder)
+	s.router.Post("/api/classify", s.handleClassify)
 }
 
 func (s *Server) handleHealthz(w http.ResponseWriter, _ *http.Request) {
@@ -81,7 +85,21 @@ func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) handleClassifyPlaceholder(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
+	result, err := s.uploadProcessor.Process(r)
+	if err != nil {
+		var requestErr *upload.RequestError
+		if errors.As(err, &requestErr) {
+			writeError(w, r, requestErr.Status, requestErr.Code, requestErr.Message)
+			return
+		}
+
+		writeError(w, r, http.StatusInternalServerError, "internal_error", "Failed to process uploaded image.")
+		return
+	}
+
+	_ = result
+
 	writeError(w, r, http.StatusNotImplemented, "internal_error", "Classification endpoint is not implemented yet.")
 }
 

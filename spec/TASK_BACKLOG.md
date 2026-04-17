@@ -18,12 +18,12 @@
 | T004 | P0 | Implement `GET /` handler with template rendering | T003 | Done | Base UI page renders successfully. |
 | T005 | P0 | Implement `GET /healthz` liveness endpoint | T003 | Done | Returns `200` when process is running and serving. |
 | T006 | P0 | Implement `GET /readyz` readiness endpoint | T003, T012 | Done | Returns `200` only when OpenAI connectivity is available, else `503`. |
-| T007 | P0 | Implement multipart upload parser for single `image` file | T003 | Todo | Rejects missing/multiple files and supports required field name. |
-| T008 | P0 | Enforce MIME allowlist and max upload size | T007, T002 | Todo | Correctly returns `415`/`413` with mapped `error.code`. |
-| T009 | P0 | Implement safe image decode pipeline | T007 | Todo | Invalid/decode-failing images return `422 invalid_image`. |
-| T010 | P0 | Implement GIF first-frame extraction | T009 | Todo | Animated GIF classification uses first frame only. |
-| T011 | P0 | Implement SVG sanitization (deny external/active content) | T009 | Todo | Unsafe SVG content is rejected/sanitized according to spec. |
-| T012 | P0 | Implement universal PNG rasterization + EXIF stripping | T009, T010, T011 | Todo | All accepted formats become lossless PNG at original resolution before AI call. |
+| T007 | P0 | Implement multipart upload parser for single `image` file | T003 | Done | Rejects missing/multiple files and supports required field name. |
+| T008 | P0 | Enforce MIME allowlist and max upload size | T007, T002 | Done | Correctly returns `415`/`413` with mapped `error.code`. |
+| T009 | P0 | Implement safe image decode pipeline | T007 | Done | Invalid/decode-failing images return `422 invalid_image`. |
+| T010 | P0 | Implement GIF first-frame extraction | T009 | Done | Animated GIF classification uses first frame only. |
+| T011 | P0 | Implement SVG sanitization (deny external/active content) | T009 | Done | Unsafe SVG content is rejected/sanitized according to spec. |
+| T012 | P0 | Implement universal PNG rasterization + EXIF stripping | T009, T010, T011 | Done | All accepted formats become lossless PNG at original resolution before AI call. |
 | T013 | P0 | Implement OpenAI Responses API client (non-streaming) | T002 | Todo | Client can send image+prompt request and parse provider response envelope. |
 | T014 | P0 | Implement strict model output parsing (`hotdog`/`not_hotdog`) | T013 | Todo | Non-conforming output maps to `502 upstream_error`. |
 | T015 | P0 | Implement classify service orchestration | T008, T012, T013, T014 | Todo | End-to-end service returns binary result reliably. |
