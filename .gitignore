@@ -1,1 +1,27 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Go build/test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+bin/
+dist/
+
+# Temporary and backup files
+*.tmp
+*.bak
+*.orig
+*.go.*
+
+# Keep specification assets tracked even if global ignore rules exist.
 !spec/
+!spec/**
