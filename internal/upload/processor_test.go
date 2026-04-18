@@ -2,6 +2,8 @@ package upload
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/gif"
@@ -11,6 +13,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"hotdogcheck/internal/apierr"
 )
 
 func TestProcessRejectsMissingImage(t *testing.T) {
@@ -27,8 +31,8 @@ func TestProcessRejectsMissingImage(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected RequestError type")
 	}
-	if requestErr.Code != "bad_request" {
-		t.Fatalf("expected bad_request code, got %s", requestErr.Code)
+	if requestErr.Code != apierr.CodeBadRequest {
+		t.Fatalf("expected %s code, got %s", apierr.CodeBadRequest, requestErr.Code)
 	}
 }
 
@@ -46,8 +50,8 @@ func TestProcessRejectsTooLargeFile(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected RequestError type")
 	}
-	if requestErr.Code != "file_too_large" {
-		t.Fatalf("expected file_too_large, got %s", requestErr.Code)
+	if requestErr.Code != apierr.CodeFileTooLarge {
+		t.Fatalf("expected %s, got %s", apierr.CodeFileTooLarge, requestErr.Code)
 	}
 }
 
@@ -64,8 +68,8 @@ func TestProcessRejectsUnsupportedMediaType(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected RequestError type")
 	}
-	if requestErr.Code != "unsupported_media_type" {
-		t.Fatalf("expected unsupported_media_type, got %s", requestErr.Code)
+	if requestErr.Code != apierr.CodeUnsupportedMedia {
+		t.Fatalf("expected %s, got %s", apierr.CodeUnsupportedMedia, requestErr.Code)
 	}
 }
 
@@ -133,8 +137,22 @@ func TestProcessRejectsUnsafeSVG(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected RequestError type")
 	}
-	if requestErr.Code != "invalid_image" {
-		t.Fatalf("expected invalid_image, got %s", requestErr.Code)
+	if requestErr.Code != apierr.CodeInvalidImage {
+		t.Fatalf("expected %s, got %s", apierr.CodeInvalidImage, requestErr.Code)
+	}
+}
+
+func TestIsMaxBytesError(t *testing.T) {
+	if !isMaxBytesError(&http.MaxBytesError{Limit: 123}) {
+		t.Fatalf("expected max bytes error to be recognized")
+	}
+
+	if !isMaxBytesError(fmt.Errorf("wrapped: %w", &http.MaxBytesError{Limit: 42})) {
+		t.Fatalf("wrapped max bytes errors should be recognized")
+	}
+
+	if isMaxBytesError(errors.New("random")) {
+		t.Fatalf("random errors must not be recognized as max bytes errors")
 	}
 }
 

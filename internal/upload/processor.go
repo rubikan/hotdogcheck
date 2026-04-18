@@ -2,6 +2,7 @@ package upload
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/gif"
@@ -99,6 +100,9 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 
 	reader, err := r.MultipartReader()
 	if err != nil {
+		if isMaxBytesError(err) {
+			return nil, newRequestError(http.StatusRequestEntityTooLarge, apierr.CodeFileTooLarge, "Uploaded file exceeds maximum allowed size.")
+		}
 		return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Request body is not a valid multipart form.")
 	}
 
@@ -111,6 +115,9 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 			break
 		}
 		if nextErr != nil {
+			if isMaxBytesError(nextErr) {
+				return nil, newRequestError(http.StatusRequestEntityTooLarge, apierr.CodeFileTooLarge, "Uploaded file exceeds maximum allowed size.")
+			}
 			return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Failed to read multipart form.")
 		}
 
@@ -132,6 +139,9 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 		rawBytes, readErr := readLimited(part, p.maxUploadBytes+1)
 		_ = part.Close()
 		if readErr != nil {
+			if isMaxBytesError(readErr) {
+				return nil, newRequestError(http.StatusRequestEntityTooLarge, apierr.CodeFileTooLarge, "Uploaded file exceeds maximum allowed size.")
+			}
 			return nil, fmt.Errorf("failed to read uploaded file: %w", readErr)
 		}
 		if len(rawBytes) == 0 {
@@ -157,6 +167,11 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 
 func readLimited(reader io.Reader, limit int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(reader, limit))
+}
+
+func isMaxBytesError(err error) bool {
+	var maxBytesErr *http.MaxBytesError
+	return errors.As(err, &maxBytesErr)
 }
 
 func detectMIMEType(filename, headerContentType string, rawBytes []byte) (string, error) {

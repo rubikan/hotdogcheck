@@ -35,6 +35,7 @@ type Server struct {
 	router            chi.Router
 	readiness         readinessChecker
 	classifier        imageClassifier
+	classifyBodyLimit int64
 	uploadRateLimiter *ratelimit.SlidingWindowLimiter
 	templateRenderer  *templateRenderer
 	uploadProcessor   *upload.Processor
@@ -52,6 +53,7 @@ func New(cfg config.Config, checker readinessChecker) (*Server, error) {
 		router:            chi.NewRouter(),
 		readiness:         checker,
 		classifier:        openai.NewClassifier(cfg.OpenAIAPIKey, cfg.OpenAIModel, cfg.OpenAITimeoutSeconds, cfg.OpenAIMaxOutputTokens),
+		classifyBodyLimit: classifyBodyLimitBytes(cfg.MaxUploadMB),
 		uploadRateLimiter: ratelimit.NewSlidingWindowLimiter(cfg.RateLimitUploadsPerWindow, cfg.RateLimitWindowSeconds),
 		templateRenderer:  renderer,
 		uploadProcessor:   upload.NewProcessor(cfg.MaxUploadMB),
@@ -102,6 +104,8 @@ func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, s.classifyBodyLimit)
+
 	clientIP := requestClientIP(r)
 	allowed, retryAfter := s.uploadRateLimiter.Allow(clientIP, time.Now().UTC())
 	if !allowed {
@@ -143,6 +147,11 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 		"request_id": requestID,
 		"model":      classification.Model,
 	})
+}
+
+func classifyBodyLimitBytes(maxUploadMB int) int64 {
+	const multipartOverheadBytes = 1 << 20
+	return (int64(maxUploadMB) * 1024 * 1024) + multipartOverheadBytes
 }
 
 func requestClientIP(r *http.Request) string {
