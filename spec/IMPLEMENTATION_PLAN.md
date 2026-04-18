@@ -4,7 +4,7 @@
 This plan translates `SPEC.md` into a practical delivery sequence for implementation, testing, and release.
 
 ## 2. Scope Baseline
-Implementation scope is strictly aligned to `spec/SPEC.md` version `1.3-draft` dated `2026-04-18`.
+Implementation scope is strictly aligned to `spec/SPEC.md` version `1.4-draft` dated `2026-04-18`.
 
 ## 3. Delivery Strategy
 - Build vertical slices early to reduce integration risk.
@@ -104,6 +104,7 @@ Exit Criteria:
 ### M7: Final Verification and Handover
 Goals:
 - Execute acceptance checklist from `SPEC.md` section 14.
+- Run browser automation tests for upload/evaluating/result/error+retry flow.
 - Close known gaps, document run instructions and env vars.
 - Freeze implementation for review.
 

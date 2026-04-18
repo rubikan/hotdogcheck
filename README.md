@@ -5,6 +5,7 @@ Hotdog Check is a Go web app that classifies one uploaded image as `hotdog` or `
 ## Requirements
 - Go `1.26+`
 - OpenAI API key
+- Node.js `24+` (for browser E2E tests)
 
 ## Configuration
 Required:
@@ -63,6 +64,17 @@ go build ./...
 ```powershell
 go test ./...
 ```
+
+UI E2E tests (Playwright):
+```powershell
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Notes:
+- E2E tests boot the Go server locally and mock `/api/classify` responses in the browser.
+- No live OpenAI request is required during E2E execution.
 
 ## Logging
 - Application and request logs are structured JSON.

@@ -1,7 +1,7 @@
 # Hotdog Check Acceptance Report
 
 - Date: 2026-04-18
-- Scope baseline: `spec/SPEC.md` (v1.3-draft)
+- Scope baseline: `spec/SPEC.md` (v1.4-draft)
 - Verification snapshot: `main` branch local workspace
 
 ## Summary
@@ -12,6 +12,7 @@
   - `go vet ./...` passed
   - `go test ./...` passed
   - `go build ./...` passed
+  - `npm run test:e2e` passed
 
 ## Spec Section 14 Mapping
 
@@ -36,10 +37,20 @@
 - CI workflow includes:
   - Go 1.26+ setup
   - test/build
+  - Playwright browser E2E tests
   - docker build
   - GHCR push conditions
   - short SHA + `latest` tags
   - container smoke test for `/healthz` and `/readyz`
+
+### 14.4 UI Automation Acceptance
+- Browser automation tests validate the running app upload flow.
+- Covered scenarios:
+  - evaluating state during pending classification
+  - success overlay for `hotdog`
+  - success overlay for `not_hotdog`
+  - error state with retry path
+- `/api/classify` is mocked in browser tests for deterministic runs.
 
 ## Residual Notes
 - Local Docker daemon was not available in this workstation session, so runtime container checks are validated via CI workflow steps rather than local execution.

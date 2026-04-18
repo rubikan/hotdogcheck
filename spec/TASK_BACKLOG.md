@@ -1,7 +1,7 @@
 # Hotdog Check Task Backlog
 
 ## 1. Usage Notes
-- Source of truth: `spec/SPEC.md` (v1.3-draft, 2026-04-18).
+- Source of truth: `spec/SPEC.md` (v1.4-draft, 2026-04-18).
 - Priority levels:
   - `P0`: required for first complete delivery
   - `P1`: required hardening for stable POC operation
@@ -60,6 +60,9 @@
 | T046 | P2 | Enforce SVG rasterization dimension guard before allocation | T011, T045 | Done | Oversized SVG dimensions are rejected before raster target allocation. |
 | T047 | P2 | Add regression tests for decoded-dimension and pixel-limit enforcement | T045, T046 | Done | Unit tests cover oversized raster and SVG cases with `422 invalid_image` mapping. |
 | T048 | P2 | Extend spec/docs with decoded image limit configuration and acceptance criteria | T037 | Done | SPEC and README document new env vars and expected API behavior. |
+| T049 | P2 | Add Playwright-based browser E2E suite for core UI flow | T021, T022, T023, T024 | Done | Browser tests cover evaluating state, both result overlays, and error+retry behavior. |
+| T050 | P2 | Integrate UI E2E suite into CI workflow | T049, T031 | Done | GitHub Actions runs E2E tests and publishes artifacts for failures. |
+| T051 | P2 | Update spec/docs for mandatory UI automation acceptance | T049, T050 | Done | SPEC/README/plan/acceptance docs include E2E coverage requirements and run instructions. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.

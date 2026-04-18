@@ -1,7 +1,7 @@
 # Hotdog Check Specification
 
 ## 0. Document Metadata
-- Version: 1.3-draft
+- Version: 1.4-draft
 - Date: 2026-04-18
 - Purpose: Implementation baseline for agentic coding
 
@@ -26,6 +26,7 @@ The document is intentionally explicit so coding agents can implement, test, and
 - CI/CD via GitHub Actions:
   - test
   - build
+  - browser E2E tests for core UI upload/classification states
   - Docker image build
   - push image to GitHub Container Registry (GHCR) on default branch pushes
 
@@ -306,8 +307,9 @@ Pipeline MUST include at least:
 1. Setup Go toolchain with version `1.26+`
 2. Go test (`go test ./...`)
 3. Go build
-4. Docker image build
-5. GHCR push (default branch push only)
+4. Browser E2E tests for the upload/classification flow
+5. Docker image build
+6. GHCR push (default branch push only)
 
 ### 13.3 Image Naming and Tagging
 - Registry target MUST be `ghcr.io/<owner>/<repo>`.
@@ -344,6 +346,15 @@ The implementation is accepted only if all criteria below are met.
 - `/healthz` returns success when app is healthy.
 - `/readyz` returns success only when end-to-end readiness is available.
 - CI workflow runs successfully on PR and on default branch push.
+
+### 14.4 UI Automation Acceptance
+- Automated browser tests MUST verify the upload flow against the running application.
+- Tests MUST cover:
+  - evaluating state visible while classification is pending
+  - successful `hotdog` result overlay
+  - successful `not_hotdog` result overlay
+  - error state with retry path
+- UI automation tests MAY mock `/api/classify` responses to keep runs deterministic and independent of live upstream AI responses.
 
 ## 15. Open Points (For Future Iteration)
 Not required for this version, but candidates for next revision:
