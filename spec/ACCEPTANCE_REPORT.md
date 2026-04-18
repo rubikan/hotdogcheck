@@ -1,7 +1,7 @@
 # Hotdog Check Acceptance Report
 
 - Date: 2026-04-18
-- Scope baseline: `spec/SPEC.md` (v1.2-draft)
+- Scope baseline: `spec/SPEC.md` (v1.3-draft)
 - Verification snapshot: `main` branch local workspace
 
 ## Summary
@@ -26,6 +26,7 @@
   - success schema with `result`, `request_id`, `model`
   - standardized error schema with `error.code` + `request_id`
 - Upload and decode validations mapped to expected status codes.
+- Decoded dimension/pixel limit violations map to `422 invalid_image`.
 - Local rate limiting returns `429 rate_limited`.
 - Upstream `429` maps to `upstream_rate_limited`.
 - `/healthz` and `/readyz` semantics implemented.

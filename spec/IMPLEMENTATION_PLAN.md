@@ -4,7 +4,7 @@
 This plan translates `SPEC.md` into a practical delivery sequence for implementation, testing, and release.
 
 ## 2. Scope Baseline
-Implementation scope is strictly aligned to `spec/SPEC.md` version `1.2-draft` dated `2026-04-17`.
+Implementation scope is strictly aligned to `spec/SPEC.md` version `1.3-draft` dated `2026-04-18`.
 
 ## 3. Delivery Strategy
 - Build vertical slices early to reduce integration risk.
@@ -41,6 +41,7 @@ Goals:
 - Implement preprocessing rules:
   - GIF first frame only
   - SVG sanitization with no external/active content
+  - decoded width/height/pixel guard before expensive image processing
   - rasterize all accepted formats to PNG (lossless, source resolution)
   - EXIF stripping
 

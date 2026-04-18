@@ -8,7 +8,7 @@ import (
 )
 
 func TestProcessSampleCorpus(t *testing.T) {
-	processor := NewProcessor(20)
+	processor := NewProcessor(20, 8000, 8000, 40000000)
 	corpusDir := filepath.Join("testdata", "corpus")
 
 	entries, err := os.ReadDir(corpusDir)

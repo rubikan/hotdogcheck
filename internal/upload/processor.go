@@ -24,6 +24,8 @@ const (
 	formFieldName = "image"
 )
 
+var errImageDimensionsExceeded = errors.New("image dimensions exceed limits")
+
 var allowedMIMETypes = map[string]struct{}{
 	"image/jpeg":    {},
 	"image/png":     {},
@@ -45,12 +47,18 @@ type Result struct {
 // Processor handles file parsing, validation and normalization into PNG.
 type Processor struct {
 	maxUploadBytes int64
+	maxImageWidth  int
+	maxImageHeight int
+	maxImagePixels int64
 }
 
 // NewProcessor creates a new upload processor.
-func NewProcessor(maxUploadMB int) *Processor {
+func NewProcessor(maxUploadMB, maxImageWidth, maxImageHeight, maxImagePixels int) *Processor {
 	return &Processor{
 		maxUploadBytes: int64(maxUploadMB) * 1024 * 1024,
+		maxImageWidth:  maxImageWidth,
+		maxImageHeight: maxImageHeight,
+		maxImagePixels: int64(maxImagePixels),
 	}
 }
 
@@ -66,9 +74,28 @@ func (p *Processor) Process(r *http.Request) (*Result, error) {
 		return nil, err
 	}
 
-	img, err := decodeImage(mimeType, payload.rawBytes)
+	if mimeType != "image/svg+xml" {
+		cfg, cfgErr := decodeImageConfig(mimeType, payload.rawBytes)
+		if cfgErr != nil {
+			return nil, newRequestError(http.StatusUnprocessableEntity, apierr.CodeInvalidImage, "Uploaded image cannot be decoded.")
+		}
+
+		if limitErr := validateImageDimensions(cfg.Width, cfg.Height, p.maxImageWidth, p.maxImageHeight, p.maxImagePixels); limitErr != nil {
+			return nil, mapDimensionLimitError(limitErr)
+		}
+	}
+
+	img, err := decodeImage(mimeType, payload.rawBytes, p.maxImageWidth, p.maxImageHeight, p.maxImagePixels)
 	if err != nil {
+		if errors.Is(err, errImageDimensionsExceeded) {
+			return nil, mapDimensionLimitError(err)
+		}
 		return nil, newRequestError(http.StatusUnprocessableEntity, apierr.CodeInvalidImage, "Uploaded image cannot be decoded.")
+	}
+
+	bounds := img.Bounds()
+	if err := validateImageDimensions(bounds.Dx(), bounds.Dy(), p.maxImageWidth, p.maxImageHeight, p.maxImagePixels); err != nil {
+		return nil, mapDimensionLimitError(err)
 	}
 
 	pngBytes, err := encodePNG(img)
@@ -76,7 +103,6 @@ func (p *Processor) Process(r *http.Request) (*Result, error) {
 		return nil, fmt.Errorf("failed to encode normalized PNG: %w", err)
 	}
 
-	bounds := img.Bounds()
 	return &Result{
 		SourceMIME: mimeType,
 		PNGData:    pngBytes,
@@ -189,6 +215,15 @@ func detectMIMEType(filename, headerContentType string, rawBytes []byte) (string
 	return "", newRequestError(http.StatusUnsupportedMediaType, apierr.CodeUnsupportedMedia, "Uploaded file is not a supported image type.")
 }
 
+func mapDimensionLimitError(err error) *RequestError {
+	message := "Uploaded image dimensions exceed maximum allowed limits."
+	if !errors.Is(err, errImageDimensionsExceeded) {
+		message = "Uploaded image has invalid dimensions."
+	}
+
+	return newRequestError(http.StatusUnprocessableEntity, apierr.CodeInvalidImage, message)
+}
+
 func normalizeMIME(value string) string {
 	if strings.TrimSpace(value) == "" {
 		return ""
@@ -242,7 +277,26 @@ func isAllowedMIME(mimeType string) bool {
 	return exists
 }
 
-func decodeImage(mimeType string, rawBytes []byte) (image.Image, error) {
+func decodeImageConfig(mimeType string, rawBytes []byte) (image.Config, error) {
+	reader := bytes.NewReader(rawBytes)
+
+	switch mimeType {
+	case "image/jpeg":
+		return jpeg.DecodeConfig(reader)
+	case "image/png":
+		return png.DecodeConfig(reader)
+	case "image/webp":
+		return webp.DecodeConfig(reader)
+	case "image/gif":
+		return gif.DecodeConfig(reader)
+	case "image/heic", "image/heif":
+		return heic.DecodeConfig(reader)
+	default:
+		return image.Config{}, fmt.Errorf("unsupported mime type for decode config: %s", mimeType)
+	}
+}
+
+func decodeImage(mimeType string, rawBytes []byte, maxImageWidth, maxImageHeight int, maxImagePixels int64) (image.Image, error) {
 	reader := bytes.NewReader(rawBytes)
 
 	switch mimeType {
@@ -258,10 +312,32 @@ func decodeImage(mimeType string, rawBytes []byte) (image.Image, error) {
 	case "image/heic", "image/heif":
 		return heic.Decode(reader)
 	case "image/svg+xml":
-		return rasterizeSVG(rawBytes)
+		return rasterizeSVG(rawBytes, maxImageWidth, maxImageHeight, maxImagePixels)
 	default:
 		return nil, fmt.Errorf("unsupported mime type: %s", mimeType)
 	}
+}
+
+func validateImageDimensions(width, height, maxImageWidth, maxImageHeight int, maxImagePixels int64) error {
+	if width <= 0 || height <= 0 {
+		return fmt.Errorf("%w: non-positive dimensions", errImageDimensionsExceeded)
+	}
+	if width > maxImageWidth {
+		return fmt.Errorf("%w: width exceeds max limit", errImageDimensionsExceeded)
+	}
+	if height > maxImageHeight {
+		return fmt.Errorf("%w: height exceeds max limit", errImageDimensionsExceeded)
+	}
+
+	pixels := int64(width) * int64(height)
+	if pixels/int64(width) != int64(height) {
+		return fmt.Errorf("%w: pixel count overflow", errImageDimensionsExceeded)
+	}
+	if pixels > maxImagePixels {
+		return fmt.Errorf("%w: pixel count exceeds max limit", errImageDimensionsExceeded)
+	}
+
+	return nil
 }
 
 func encodePNG(img image.Image) ([]byte, error) {

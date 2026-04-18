@@ -56,7 +56,7 @@ func New(cfg config.Config, checker readinessChecker) (*Server, error) {
 		classifyBodyLimit: classifyBodyLimitBytes(cfg.MaxUploadMB),
 		uploadRateLimiter: ratelimit.NewSlidingWindowLimiter(cfg.RateLimitUploadsPerWindow, cfg.RateLimitWindowSeconds),
 		templateRenderer:  renderer,
-		uploadProcessor:   upload.NewProcessor(cfg.MaxUploadMB),
+		uploadProcessor:   upload.NewProcessor(cfg.MaxUploadMB, cfg.MaxImageWidth, cfg.MaxImageHeight, cfg.MaxImagePixels),
 	}
 
 	s.registerRoutes()

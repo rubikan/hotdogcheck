@@ -1,7 +1,7 @@
 # Hotdog Check Task Backlog
 
 ## 1. Usage Notes
-- Source of truth: `spec/SPEC.md` (v1.2-draft, 2026-04-17).
+- Source of truth: `spec/SPEC.md` (v1.3-draft, 2026-04-18).
 - Priority levels:
   - `P0`: required for first complete delivery
   - `P1`: required hardening for stable POC operation
@@ -56,6 +56,10 @@
 | T042 | P2 | Upgrade app/request logs to structured JSON with validated log levels | T028 | Done | Logs are structured JSON with UTC RFC3339 timestamps and `LOG_LEVEL` is validated at startup. |
 | T043 | P2 | Add hard request-body limit guard for `/api/classify` | T008 | Done | Oversized multipart bodies are rejected early with `413 file_too_large`. |
 | T044 | P2 | Expand README API/ops notes to match implemented behavior | T037 | Done | Documentation includes formats, error codes, and logging behavior as implemented. |
+| T045 | P2 | Add configurable decoded image width/height/pixel limits | T009, T002 | Done | Upload pipeline enforces max dimensions and pixel count before expensive processing. |
+| T046 | P2 | Enforce SVG rasterization dimension guard before allocation | T011, T045 | Done | Oversized SVG dimensions are rejected before raster target allocation. |
+| T047 | P2 | Add regression tests for decoded-dimension and pixel-limit enforcement | T045, T046 | Done | Unit tests cover oversized raster and SVG cases with `422 invalid_image` mapping. |
+| T048 | P2 | Extend spec/docs with decoded image limit configuration and acceptance criteria | T037 | Done | SPEC and README document new env vars and expected API behavior. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.

@@ -14,6 +14,9 @@ Optional:
 - `OPENAI_MODEL` (default: `gpt-4.1-mini`)
 - `PORT` (default: `8080`)
 - `MAX_UPLOAD_MB` (default: `10`)
+- `MAX_IMAGE_WIDTH` (default: `8000`)
+- `MAX_IMAGE_HEIGHT` (default: `8000`)
+- `MAX_IMAGE_PIXELS` (default: `40000000`)
 - `OPENAI_TIMEOUT_SECONDS` (default: `20`)
 - `OPENAI_MAX_OUTPUT_TOKENS` (default: `32`)
 - `RATE_LIMIT_UPLOADS_PER_WINDOW` (default: `30`)
@@ -24,6 +27,7 @@ Optional:
 - `POST /api/classify` accepts one `multipart/form-data` field named `image`.
 - Supported upload types: JPEG, PNG, WEBP, GIF, HEIC, HEIF, SVG.
 - Uploads are normalized to PNG before provider submission.
+- Decoded image dimensions are validated against configurable max width/height/pixel limits.
 - Classification responses return `result` as `hotdog` or `not_hotdog`.
 - Error responses always include one of these `error.code` values:
   - `bad_request`

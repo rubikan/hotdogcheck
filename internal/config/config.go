@@ -11,6 +11,9 @@ const (
 	defaultOpenAIModel            = "gpt-4.1-mini"
 	defaultPort                   = "8080"
 	defaultMaxUploadMB            = 10
+	defaultMaxImageWidth          = 8000
+	defaultMaxImageHeight         = 8000
+	defaultMaxImagePixels         = 40000000
 	defaultOpenAITimeoutSeconds   = 20
 	defaultOpenAIMaxOutputTokens  = 32
 	defaultRateLimitUploadsWindow = 30
@@ -24,6 +27,9 @@ type Config struct {
 	OpenAIModel               string
 	Port                      string
 	MaxUploadMB               int
+	MaxImageWidth             int
+	MaxImageHeight            int
+	MaxImagePixels            int
 	OpenAITimeoutSeconds      int
 	OpenAIMaxOutputTokens     int
 	RateLimitUploadsPerWindow int
@@ -39,6 +45,21 @@ func LoadFromEnv() (Config, error) {
 	}
 
 	maxUploadMB, err := intFromEnv("MAX_UPLOAD_MB", defaultMaxUploadMB)
+	if err != nil {
+		return Config{}, err
+	}
+
+	maxImageWidth, err := intFromEnv("MAX_IMAGE_WIDTH", defaultMaxImageWidth)
+	if err != nil {
+		return Config{}, err
+	}
+
+	maxImageHeight, err := intFromEnv("MAX_IMAGE_HEIGHT", defaultMaxImageHeight)
+	if err != nil {
+		return Config{}, err
+	}
+
+	maxImagePixels, err := intFromEnv("MAX_IMAGE_PIXELS", defaultMaxImagePixels)
 	if err != nil {
 		return Config{}, err
 	}
@@ -83,6 +104,9 @@ func LoadFromEnv() (Config, error) {
 		OpenAIModel:               model,
 		Port:                      port,
 		MaxUploadMB:               maxUploadMB,
+		MaxImageWidth:             maxImageWidth,
+		MaxImageHeight:            maxImageHeight,
+		MaxImagePixels:            maxImagePixels,
 		OpenAITimeoutSeconds:      timeoutSeconds,
 		OpenAIMaxOutputTokens:     maxOutputTokens,
 		RateLimitUploadsPerWindow: uploadsPerWindow,

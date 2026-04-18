@@ -1,8 +1,8 @@
 # Hotdog Check Specification
 
 ## 0. Document Metadata
-- Version: 1.2-draft
-- Date: 2026-04-17
+- Version: 1.3-draft
+- Date: 2026-04-18
 - Purpose: Implementation baseline for agentic coding
 
 ## 1. Goal
@@ -111,6 +111,9 @@ After analysis completes, exactly one of the following overlays MUST be shown:
   - `image/heif`
   - `image/svg+xml`
 - Maximum upload size MUST be configurable via `MAX_UPLOAD_MB` and default to `10`.
+- Maximum decoded image width MUST be configurable via `MAX_IMAGE_WIDTH` and default to `8000`.
+- Maximum decoded image height MUST be configurable via `MAX_IMAGE_HEIGHT` and default to `8000`.
+- Maximum decoded image pixel count MUST be configurable via `MAX_IMAGE_PIXELS` and default to `40000000`.
 - If unsupported type or invalid file is uploaded, request MUST fail with clear error response.
 - GIF inputs MUST be analyzed using the first frame only.
 - All accepted image inputs MUST be sanitized and rasterized to PNG before provider submission.
@@ -237,6 +240,7 @@ Backend MUST enforce deterministic machine-readable output from model:
 - Uploaded images MUST NOT be persisted permanently.
 - Temporary files (if used) MUST be deleted immediately after processing.
 - EXIF metadata MUST be stripped from uploaded images before provider submission for formats that carry EXIF metadata.
+- Backend MUST reject decoded images that exceed configured width, height, or pixel-count limits to prevent decompression-bomb style resource exhaustion.
 - Backend MUST enforce upload rate limiting per client IP.
 - Rate limiting MUST use a sliding-window policy.
 - Rate limiting scope MUST be `/api/classify` only.
@@ -269,6 +273,9 @@ Optional with defaults:
 - `OPENAI_MODEL` (default: `gpt-4.1-mini`)
 - `PORT` (default: `8080`)
 - `MAX_UPLOAD_MB` (default: `10`)
+- `MAX_IMAGE_WIDTH` (default: `8000`)
+- `MAX_IMAGE_HEIGHT` (default: `8000`)
+- `MAX_IMAGE_PIXELS` (default: `40000000`)
 - `OPENAI_TIMEOUT_SECONDS` (default: `20`)
 - `OPENAI_MAX_OUTPUT_TOKENS` (default: `32`)
 - `RATE_LIMIT_UPLOADS_PER_WINDOW` (default: `30`)
@@ -325,6 +332,7 @@ The implementation is accepted only if all criteria below are met.
 ### 14.2 API Acceptance
 - `POST /api/classify` returns valid schema on success.
 - Invalid inputs return correct status and error schema.
+- Images exceeding configured decoded width/height/pixel limits return `422 invalid_image`.
 - Exceeding IP upload limit returns `429` with error code for rate limiting.
 - `request_id` is present on both success and error.
 - GIF uploads are classified using first frame only.

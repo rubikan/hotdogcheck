@@ -15,7 +15,7 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
-func rasterizeSVG(rawBytes []byte) (image.Image, error) {
+func rasterizeSVG(rawBytes []byte, maxImageWidth, maxImageHeight int, maxImagePixels int64) (image.Image, error) {
 	if err := sanitizeSVG(rawBytes); err != nil {
 		return nil, err
 	}
@@ -27,6 +27,9 @@ func rasterizeSVG(rawBytes []byte) (image.Image, error) {
 
 	width, height, err := svgDimensions(rawBytes, icon)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateImageDimensions(width, height, maxImageWidth, maxImageHeight, maxImagePixels); err != nil {
 		return nil, err
 	}
 

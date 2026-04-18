@@ -18,7 +18,7 @@ import (
 )
 
 func TestProcessRejectsMissingImage(t *testing.T) {
-	processor := NewProcessor(10)
+	processor := NewProcessor(10, 8000, 8000, 40000000)
 	request := httptest.NewRequest(http.MethodPost, "/api/classify", strings.NewReader(""))
 	request.Header.Set("Content-Type", "multipart/form-data")
 
@@ -37,7 +37,7 @@ func TestProcessRejectsMissingImage(t *testing.T) {
 }
 
 func TestProcessRejectsTooLargeFile(t *testing.T) {
-	processor := NewProcessor(1)
+	processor := NewProcessor(1, 8000, 8000, 40000000)
 	fileBytes := bytes.Repeat([]byte("a"), 2*1024*1024)
 	request := multipartRequest(t, "image", "big.png", fileBytes)
 
@@ -56,7 +56,7 @@ func TestProcessRejectsTooLargeFile(t *testing.T) {
 }
 
 func TestProcessRejectsUnsupportedMediaType(t *testing.T) {
-	processor := NewProcessor(10)
+	processor := NewProcessor(10, 8000, 8000, 40000000)
 	request := multipartRequest(t, "image", "file.txt", []byte("not an image"))
 
 	_, err := processor.Process(request)
@@ -74,7 +74,7 @@ func TestProcessRejectsUnsupportedMediaType(t *testing.T) {
 }
 
 func TestProcessPNGSuccess(t *testing.T) {
-	processor := NewProcessor(10)
+	processor := NewProcessor(10, 8000, 8000, 40000000)
 
 	sourceImage := image.NewRGBA(image.Rect(0, 0, 2, 1))
 	sourceImage.Set(0, 0, color.RGBA{R: 255, G: 0, B: 0, A: 255})
@@ -103,7 +103,7 @@ func TestProcessPNGSuccess(t *testing.T) {
 }
 
 func TestProcessGIFUsesFirstFrame(t *testing.T) {
-	processor := NewProcessor(10)
+	processor := NewProcessor(10, 8000, 8000, 40000000)
 	gifBytes := buildTwoFrameGIF(t)
 
 	request := multipartRequest(t, "image", "animated.gif", gifBytes)
@@ -124,7 +124,7 @@ func TestProcessGIFUsesFirstFrame(t *testing.T) {
 }
 
 func TestProcessRejectsUnsafeSVG(t *testing.T) {
-	processor := NewProcessor(10)
+	processor := NewProcessor(10, 8000, 8000, 40000000)
 	unsafeSVG := []byte(`<svg width="64" height="64"><script>alert(1)</script></svg>`)
 	request := multipartRequest(t, "image", "unsafe.svg", unsafeSVG)
 
@@ -153,6 +153,73 @@ func TestIsMaxBytesError(t *testing.T) {
 
 	if isMaxBytesError(errors.New("random")) {
 		t.Fatalf("random errors must not be recognized as max bytes errors")
+	}
+}
+
+func TestProcessRejectsImageOverConfiguredPixelLimit(t *testing.T) {
+	processor := NewProcessor(10, 8000, 8000, 3)
+
+	sourceImage := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, sourceImage); err != nil {
+		t.Fatalf("failed to encode test png: %v", err)
+	}
+
+	request := multipartRequest(t, "image", "sample.png", pngBytes.Bytes())
+	_, err := processor.Process(request)
+	if err == nil {
+		t.Fatalf("expected oversized pixel count image to fail")
+	}
+
+	requestErr, ok := err.(*RequestError)
+	if !ok {
+		t.Fatalf("expected RequestError type")
+	}
+	if requestErr.Code != apierr.CodeInvalidImage {
+		t.Fatalf("expected %s, got %s", apierr.CodeInvalidImage, requestErr.Code)
+	}
+}
+
+func TestProcessRejectsImageOverConfiguredDimensionLimit(t *testing.T) {
+	processor := NewProcessor(10, 1, 8000, 40000000)
+
+	sourceImage := image.NewRGBA(image.Rect(0, 0, 2, 1))
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, sourceImage); err != nil {
+		t.Fatalf("failed to encode test png: %v", err)
+	}
+
+	request := multipartRequest(t, "image", "sample.png", pngBytes.Bytes())
+	_, err := processor.Process(request)
+	if err == nil {
+		t.Fatalf("expected oversized width image to fail")
+	}
+
+	requestErr, ok := err.(*RequestError)
+	if !ok {
+		t.Fatalf("expected RequestError type")
+	}
+	if requestErr.Code != apierr.CodeInvalidImage {
+		t.Fatalf("expected %s, got %s", apierr.CodeInvalidImage, requestErr.Code)
+	}
+}
+
+func TestProcessRejectsSVGOverConfiguredDimensionLimit(t *testing.T) {
+	processor := NewProcessor(10, 1000, 1000, 40000000)
+	oversizedSVG := []byte(`<svg width="1200" height="10"><rect width="1200" height="10" fill="#00ff00"/></svg>`)
+	request := multipartRequest(t, "image", "oversized.svg", oversizedSVG)
+
+	_, err := processor.Process(request)
+	if err == nil {
+		t.Fatalf("expected oversized svg to fail")
+	}
+
+	requestErr, ok := err.(*RequestError)
+	if !ok {
+		t.Fatalf("expected RequestError type")
+	}
+	if requestErr.Code != apierr.CodeInvalidImage {
+		t.Fatalf("expected %s, got %s", apierr.CodeInvalidImage, requestErr.Code)
 	}
 }
 
