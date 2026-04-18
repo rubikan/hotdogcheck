@@ -18,7 +18,24 @@ Optional:
 - `OPENAI_MAX_OUTPUT_TOKENS` (default: `32`)
 - `RATE_LIMIT_UPLOADS_PER_WINDOW` (default: `30`)
 - `RATE_LIMIT_WINDOW_SECONDS` (default: `60`)
-- `LOG_LEVEL` (default: `info`)
+- `LOG_LEVEL` (default: `info`, allowed: `debug`, `info`, `warn`, `error`)
+
+## API Notes
+- `POST /api/classify` accepts one `multipart/form-data` field named `image`.
+- Supported upload types: JPEG, PNG, WEBP, GIF, HEIC, HEIF, SVG.
+- Uploads are normalized to PNG before provider submission.
+- Classification responses return `result` as `hotdog` or `not_hotdog`.
+- Error responses always include one of these `error.code` values:
+  - `bad_request`
+  - `missing_image`
+  - `file_too_large`
+  - `unsupported_media_type`
+  - `invalid_image`
+  - `rate_limited`
+  - `upstream_rate_limited`
+  - `upstream_error`
+  - `upstream_timeout`
+  - `internal_error`
 
 ## Run Locally
 ```powershell
@@ -42,6 +59,10 @@ go build ./...
 ```powershell
 go test ./...
 ```
+
+## Logging
+- Application and request logs are structured JSON.
+- Timestamps are emitted in UTC RFC3339 format.
 
 ## Docker
 Build image:

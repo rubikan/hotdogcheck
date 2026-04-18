@@ -55,6 +55,7 @@
 | T041 | P2 | Centralize API `error.code` constants and enforce registry usage | T018 | Done | All backend layers reuse one shared code registry and reject unknown response codes. |
 | T042 | P2 | Upgrade app/request logs to structured JSON with validated log levels | T028 | Done | Logs are structured JSON with UTC RFC3339 timestamps and `LOG_LEVEL` is validated at startup. |
 | T043 | P2 | Add hard request-body limit guard for `/api/classify` | T008 | Done | Oversized multipart bodies are rejected early with `413 file_too_large`. |
+| T044 | P2 | Expand README API/ops notes to match implemented behavior | T037 | Done | Documentation includes formats, error codes, and logging behavior as implemented. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.
