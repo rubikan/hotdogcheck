@@ -15,13 +15,16 @@ import (
 	"hotdogcheck/internal/server"
 )
 
+const readinessCacheTTL = 5 * time.Second
+
 func main() {
 	cfg, err := config.LoadFromEnv()
 	if err != nil {
 		log.Fatalf("failed to load configuration: %v", err)
 	}
 
-	readinessChecker := openai.NewConnectivityChecker(cfg.OpenAIAPIKey, cfg.OpenAITimeoutSeconds)
+	baseReadinessChecker := openai.NewConnectivityChecker(cfg.OpenAIAPIKey, cfg.OpenAITimeoutSeconds)
+	readinessChecker := openai.NewCachedConnectivityChecker(baseReadinessChecker, readinessCacheTTL)
 
 	app, err := server.New(cfg, readinessChecker)
 	if err != nil {

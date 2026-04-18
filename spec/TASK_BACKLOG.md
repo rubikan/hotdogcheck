@@ -41,7 +41,7 @@
 | T027 | P1 | Map upstream provider `429` to `upstream_rate_limited` | T013, T018 | Done | Upstream limits are distinguishable in API responses. |
 | T028 | P1 | Add structured logging with request correlation | T003 | Done | Logs include request context and avoid secrets/media bytes. |
 | T029 | P1 | Add Dockerfile (multi-stage, non-root runtime) | T001 | Done | Container builds and runs app on configured port. |
-| T030 | P1 | Validate container health/readiness endpoints | T029, T005, T006 | Todo | `/healthz` and `/readyz` behave as specified in container runtime. |
+| T030 | P1 | Validate container health/readiness endpoints | T029, T005, T006 | Done | `/healthz` and `/readyz` behave as specified in container runtime. |
 | T031 | P1 | Create GitHub Actions workflow skeleton | T001 | Done | Workflow exists at `.github/workflows/ci-cd.yml`. |
 | T032 | P1 | Add CI jobs for Go 1.26+ test and build | T031 | Done | PR/default branch runs tests and build successfully. |
 | T033 | P1 | Add Docker build + GHCR publish conditions | T031, T029 | Done | PR builds image without push; default branch pushes tags. |
@@ -49,9 +49,9 @@
 | T035 | P1 | Add unit tests for validation, transform, mapping, rate limiting | T008, T010, T011, T012, T018, T026 | Done | Core logic has focused unit coverage and passes in CI. |
 | T036 | P1 | Add integration tests for `/api/classify` and health endpoints | T016, T017, T018, T006 | Done | Endpoint behavior validated for happy path and key failures. |
 | T037 | P1 | Add documentation for local run, env vars, docker run | T002, T029 | Done | Setup/run docs are sufficient for new contributors. |
-| T038 | P2 | Add OpenAI connectivity check caching/throttling for `/readyz` | T006 | Todo | Readiness checks avoid excessive upstream calls while staying accurate. |
-| T039 | P2 | Add extended sample corpus for format and edge-case testing | T035 | Todo | Regression set includes JPEG/PNG/WEBP/GIF/HEIC/HEIF/SVG cases. |
-| T040 | P2 | Add CI optimization (module/cache tuning) | T032 | Todo | CI runtime optimized without behavior regressions. |
+| T038 | P2 | Add OpenAI connectivity check caching/throttling for `/readyz` | T006 | Done | Readiness checks avoid excessive upstream calls while staying accurate. |
+| T039 | P2 | Add extended sample corpus for format and edge-case testing | T035 | Done | Regression set includes JPEG/PNG/WEBP/GIF/HEIC/HEIF/SVG cases. |
+| T040 | P2 | Add CI optimization (module/cache tuning) | T032 | Done | CI runtime optimized without behavior regressions. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.

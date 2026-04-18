@@ -9,6 +9,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
     name: Test And Build
@@ -24,6 +28,7 @@ jobs:
         with:
           go-version: "1.26.x"
           cache: true
+          cache-dependency-path: go.sum
 
       - name: Go Test
         run: go test ./...
@@ -53,10 +58,38 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          load: true
           push: false
           tags: |
+            hotdogcheck:ci
             ${{ env.IMAGE_NAME }}:${{ env.SHORT_SHA }}
             ${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Container smoke test (health and readiness)
+        run: |
+          docker run -d --name hotdogcheck-ci -p 18080:8080 -e OPENAI_API_KEY=dummy hotdogcheck:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/healthz >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:18080/healthz >/dev/null
+
+          READY_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18080/readyz)
+          if [ "${READY_CODE}" -ne 503 ]; then
+            echo "Expected /readyz to return 503 with dummy API key, got ${READY_CODE}"
+            docker logs hotdogcheck-ci || true
+            exit 1
+          fi
+
+      - name: Stop container
+        if: always()
+        run: |
+          docker rm -f hotdogcheck-ci || true
 
   docker-push:
     name: Docker Push GHCR
@@ -93,3 +126,5 @@ jobs:
           tags: |
             ${{ env.IMAGE_NAME }}:${{ env.SHORT_SHA }}
             ${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
