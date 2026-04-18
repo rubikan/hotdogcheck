@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"hotdogcheck/internal/apierr"
 )
 
 const (
@@ -92,23 +94,23 @@ func (c *Classifier) Classify(ctx context.Context, pngData []byte) (*Classificat
 		}
 
 		if sleepErr := sleepWithContext(ctx, backoff+jitterDuration(100*time.Millisecond)); sleepErr != nil {
-			return nil, newClassifyError(http.StatusGatewayTimeout, "upstream_timeout", "OpenAI request timed out.", false, sleepErr)
+			return nil, newClassifyError(http.StatusGatewayTimeout, apierr.CodeUpstreamTimeout, "OpenAI request timed out.", false, sleepErr)
 		}
 		backoff *= 2
 	}
 
-	return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "Failed to classify image with OpenAI.", false, nil)
+	return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "Failed to classify image with OpenAI.", false, nil)
 }
 
 func (c *Classifier) classifyOnce(ctx context.Context, pngData []byte) (*Classification, error) {
 	requestBody, err := c.buildRequestBody(pngData)
 	if err != nil {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "Failed to prepare OpenAI request.", false, err)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "Failed to prepare OpenAI request.", false, err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, responsesEndpoint, bytes.NewReader(requestBody))
 	if err != nil {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "Failed to prepare OpenAI request.", false, err)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "Failed to prepare OpenAI request.", false, err)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -116,46 +118,46 @@ func (c *Classifier) classifyOnce(ctx context.Context, pngData []byte) (*Classif
 	resp, err := c.client.Do(req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, newClassifyError(http.StatusGatewayTimeout, "upstream_timeout", "OpenAI request timed out.", true, err)
+			return nil, newClassifyError(http.StatusGatewayTimeout, apierr.CodeUpstreamTimeout, "OpenAI request timed out.", true, err)
 		}
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "OpenAI request failed.", true, err)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "OpenAI request failed.", true, err)
 	}
 	defer resp.Body.Close()
 
 	bodyBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "Failed to read OpenAI response.", false, err)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "Failed to read OpenAI response.", false, err)
 	}
 
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return nil, newClassifyError(http.StatusTooManyRequests, "upstream_rate_limited", parseOpenAIErrorMessage(bodyBytes, "OpenAI rate limit reached."), true, nil)
+		return nil, newClassifyError(http.StatusTooManyRequests, apierr.CodeUpstreamRateLimited, parseOpenAIErrorMessage(bodyBytes, "OpenAI rate limit reached."), true, nil)
 	}
 	if resp.StatusCode >= http.StatusInternalServerError {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", parseOpenAIErrorMessage(bodyBytes, "OpenAI service error."), true, nil)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, parseOpenAIErrorMessage(bodyBytes, "OpenAI service error."), true, nil)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", parseOpenAIErrorMessage(bodyBytes, "OpenAI request failed."), false, nil)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, parseOpenAIErrorMessage(bodyBytes, "OpenAI request failed."), false, nil)
 	}
 
 	var apiResponse responsesCreateResponse
 	if err := json.Unmarshal(bodyBytes, &apiResponse); err != nil {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "Failed to parse OpenAI response JSON.", false, err)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "Failed to parse OpenAI response JSON.", false, err)
 	}
 
 	jsonPayload := extractOutputText(apiResponse)
 	if strings.TrimSpace(jsonPayload) == "" {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "OpenAI returned an empty output.", false, nil)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "OpenAI returned an empty output.", false, nil)
 	}
 
 	normalizedPayload := normalizePotentialJSONFence(jsonPayload)
 	var output structuredClassificationOutput
 	if err := json.Unmarshal([]byte(normalizedPayload), &output); err != nil {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "OpenAI returned non-parseable classification output.", false, err)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "OpenAI returned non-parseable classification output.", false, err)
 	}
 
 	classification := strings.ToLower(strings.TrimSpace(output.Result))
 	if classification != "hotdog" && classification != "not_hotdog" {
-		return nil, newClassifyError(http.StatusBadGateway, "upstream_error", "OpenAI returned an unsupported classification value.", false, nil)
+		return nil, newClassifyError(http.StatusBadGateway, apierr.CodeUpstreamError, "OpenAI returned an unsupported classification value.", false, nil)
 	}
 
 	modelName := strings.TrimSpace(apiResponse.Model)

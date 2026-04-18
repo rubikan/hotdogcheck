@@ -73,9 +73,9 @@ func LoadFromEnv() (Config, error) {
 		model = defaultOpenAIModel
 	}
 
-	logLevel := strings.TrimSpace(os.Getenv("LOG_LEVEL"))
-	if logLevel == "" {
-		logLevel = defaultLogLevel
+	logLevel, err := logLevelFromEnv("LOG_LEVEL", defaultLogLevel)
+	if err != nil {
+		return Config{}, err
 	}
 
 	return Config{
@@ -106,4 +106,21 @@ func intFromEnv(key string, defaultValue int) (int, error) {
 	}
 
 	return value, nil
+}
+
+func logLevelFromEnv(key, defaultValue string) (string, error) {
+	raw := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	if raw == "" {
+		return defaultValue, nil
+	}
+
+	switch raw {
+	case "debug", "info", "warn", "warning", "error":
+		if raw == "warning" {
+			return "warn", nil
+		}
+		return raw, nil
+	default:
+		return "", fmt.Errorf("%s must be one of: debug, info, warn, error", key)
+	}
 }

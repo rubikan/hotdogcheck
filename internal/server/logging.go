@@ -1,7 +1,7 @@
 package server
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -42,15 +42,15 @@ func requestLoggingMiddleware(next http.Handler) http.Handler {
 
 		requestID := middleware.GetReqID(r.Context())
 		durationMS := time.Since(start).Milliseconds()
-		log.Printf(
-			"event=request method=%s path=%s status=%d bytes=%d duration_ms=%d remote_ip=%s request_id=%s",
-			r.Method,
-			r.URL.Path,
-			recorder.status,
-			recorder.bytes,
-			durationMS,
-			r.RemoteAddr,
-			requestID,
+		slog.Info(
+			"http_request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", recorder.status,
+			"bytes", recorder.bytes,
+			"duration_ms", durationMS,
+			"remote_ip", requestClientIP(r),
+			"request_id", requestID,
 		)
 	})
 }

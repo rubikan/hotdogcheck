@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"hotdogcheck/internal/apierr"
 	"hotdogcheck/internal/config"
 	"hotdogcheck/internal/openai"
 )
@@ -118,7 +119,7 @@ func TestClassifyMapsUpstreamRateLimit(t *testing.T) {
 	app := newTestServer(t, stubReadinessChecker{}, stubClassifier{
 		err: &openai.ClassifyError{
 			Status:  http.StatusTooManyRequests,
-			Code:    "upstream_rate_limited",
+			Code:    apierr.CodeUpstreamRateLimited,
 			Message: "rate limited",
 		},
 	})
@@ -140,11 +141,41 @@ func TestClassifyMapsUpstreamRateLimit(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("failed to parse error response: %v", err)
 	}
-	if payload.Error.Code != "upstream_rate_limited" {
+	if payload.Error.Code != apierr.CodeUpstreamRateLimited {
 		t.Fatalf("unexpected error code: %s", payload.Error.Code)
 	}
 	if payload.RequestID == "" {
 		t.Fatalf("expected request_id in error payload")
+	}
+}
+
+func TestClassifyRejectsUnknownErrorCodeFromDependencies(t *testing.T) {
+	app := newTestServer(t, stubReadinessChecker{}, stubClassifier{
+		err: &openai.ClassifyError{
+			Status:  http.StatusBadRequest,
+			Code:    "unknown_code",
+			Message: "bad input",
+		},
+	})
+
+	request := multipartClassifyRequest(t, buildPNG(t))
+	recorder := httptest.NewRecorder()
+
+	app.Router().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status 500, got %d", recorder.Code)
+	}
+
+	var payload struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("failed to parse error response: %v", err)
+	}
+	if payload.Error.Code != apierr.CodeInternalError {
+		t.Fatalf("unexpected error code: %s", payload.Error.Code)
 	}
 }
 

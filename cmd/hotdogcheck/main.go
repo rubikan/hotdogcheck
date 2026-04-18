@@ -3,10 +3,11 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,15 +21,19 @@ const readinessCacheTTL = 5 * time.Second
 func main() {
 	cfg, err := config.LoadFromEnv()
 	if err != nil {
-		log.Fatalf("failed to load configuration: %v", err)
+		_, _ = os.Stderr.WriteString("failed to load configuration: " + err.Error() + "\n")
+		os.Exit(1)
 	}
+
+	slog.SetDefault(newLogger(cfg.LogLevel))
 
 	baseReadinessChecker := openai.NewConnectivityChecker(cfg.OpenAIAPIKey, cfg.OpenAITimeoutSeconds)
 	readinessChecker := openai.NewCachedConnectivityChecker(baseReadinessChecker, readinessCacheTTL)
 
 	app, err := server.New(cfg, readinessChecker)
 	if err != nil {
-		log.Fatalf("failed to initialize server: %v", err)
+		slog.Error("failed to initialize server", "error", err)
+		os.Exit(1)
 	}
 
 	httpServer := &http.Server{
@@ -40,9 +45,10 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("hotdogcheck listening on :%s", cfg.Port)
+		slog.Info("server_starting", "port", cfg.Port)
 		if serveErr := httpServer.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			log.Fatalf("http server failed: %v", serveErr)
+			slog.Error("http server failed", "error", serveErr)
+			os.Exit(1)
 		}
 	}()
 
@@ -54,6 +60,37 @@ func main() {
 	defer cancel()
 
 	if shutdownErr := httpServer.Shutdown(ctx); shutdownErr != nil {
-		log.Printf("graceful shutdown failed: %v", shutdownErr)
+		slog.Error("graceful shutdown failed", "error", shutdownErr)
+		return
+	}
+
+	slog.Info("server_stopped")
+}
+
+func newLogger(level string) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: levelFromString(level),
+		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
+			if attr.Key == slog.TimeKey {
+				t, ok := attr.Value.Any().(time.Time)
+				if ok {
+					attr.Value = slog.StringValue(t.UTC().Format(time.RFC3339))
+				}
+			}
+			return attr
+		},
+	}))
+}
+
+func levelFromString(value string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
 	}
 }

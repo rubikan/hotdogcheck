@@ -52,6 +52,8 @@
 | T038 | P2 | Add OpenAI connectivity check caching/throttling for `/readyz` | T006 | Done | Readiness checks avoid excessive upstream calls while staying accurate. |
 | T039 | P2 | Add extended sample corpus for format and edge-case testing | T035 | Done | Regression set includes JPEG/PNG/WEBP/GIF/HEIC/HEIF/SVG cases. |
 | T040 | P2 | Add CI optimization (module/cache tuning) | T032 | Done | CI runtime optimized without behavior regressions. |
+| T041 | P2 | Centralize API `error.code` constants and enforce registry usage | T018 | Done | All backend layers reuse one shared code registry and reject unknown response codes. |
+| T042 | P2 | Upgrade app/request logs to structured JSON with validated log levels | T028 | Done | Logs are structured JSON with UTC RFC3339 timestamps and `LOG_LEVEL` is validated at startup. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.

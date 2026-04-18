@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"hotdogcheck/internal/apierr"
 	"hotdogcheck/internal/config"
 	"hotdogcheck/internal/openai"
 	"hotdogcheck/internal/ratelimit"
@@ -108,7 +109,7 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 		if retryAfterSeconds > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
 		}
-		writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Upload rate limit reached. Please retry later.")
+		writeError(w, r, http.StatusTooManyRequests, apierr.CodeRateLimited, "Upload rate limit reached. Please retry later.")
 		return
 	}
 
@@ -120,7 +121,7 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		writeError(w, r, http.StatusInternalServerError, "internal_error", "Failed to process uploaded image.")
+		writeError(w, r, http.StatusInternalServerError, apierr.CodeInternalError, "Failed to process uploaded image.")
 		return
 	}
 
@@ -132,7 +133,7 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		writeError(w, r, http.StatusInternalServerError, "internal_error", "Failed to classify image.")
+		writeError(w, r, http.StatusInternalServerError, apierr.CodeInternalError, "Failed to classify image.")
 		return
 	}
 
@@ -166,6 +167,11 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 
 func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	requestID := middleware.GetReqID(r.Context())
+	if !apierr.IsAllowedCode(code) {
+		status = http.StatusInternalServerError
+		code = apierr.CodeInternalError
+		message = "Internal server error."
+	}
 
 	writeJSON(w, status, map[string]any{
 		"error": map[string]string{

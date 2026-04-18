@@ -15,6 +15,8 @@ import (
 
 	"github.com/gen2brain/heic"
 	"golang.org/x/image/webp"
+
+	"hotdogcheck/internal/apierr"
 )
 
 const (
@@ -65,7 +67,7 @@ func (p *Processor) Process(r *http.Request) (*Result, error) {
 
 	img, err := decodeImage(mimeType, payload.rawBytes)
 	if err != nil {
-		return nil, newRequestError(http.StatusUnprocessableEntity, "invalid_image", "Uploaded image cannot be decoded.")
+		return nil, newRequestError(http.StatusUnprocessableEntity, apierr.CodeInvalidImage, "Uploaded image cannot be decoded.")
 	}
 
 	pngBytes, err := encodePNG(img)
@@ -92,12 +94,12 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 	contentType := strings.TrimSpace(r.Header.Get("Content-Type"))
 	mediaType, _, err := mime.ParseMediaType(contentType)
 	if err != nil || mediaType != "multipart/form-data" {
-		return nil, newRequestError(http.StatusBadRequest, "bad_request", "Request must be multipart/form-data.")
+		return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Request must be multipart/form-data.")
 	}
 
 	reader, err := r.MultipartReader()
 	if err != nil {
-		return nil, newRequestError(http.StatusBadRequest, "bad_request", "Request body is not a valid multipart form.")
+		return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Request body is not a valid multipart form.")
 	}
 
 	fileCount := 0
@@ -109,7 +111,7 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 			break
 		}
 		if nextErr != nil {
-			return nil, newRequestError(http.StatusBadRequest, "bad_request", "Failed to read multipart form.")
+			return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Failed to read multipart form.")
 		}
 
 		if part.FileName() == "" {
@@ -120,11 +122,11 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 		fileCount++
 		if part.FormName() != formFieldName {
 			_ = part.Close()
-			return nil, newRequestError(http.StatusBadRequest, "bad_request", "File field must be named image.")
+			return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "File field must be named image.")
 		}
 		if fileCount > 1 {
 			_ = part.Close()
-			return nil, newRequestError(http.StatusBadRequest, "bad_request", "Only one image file is allowed.")
+			return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Only one image file is allowed.")
 		}
 
 		rawBytes, readErr := readLimited(part, p.maxUploadBytes+1)
@@ -133,10 +135,10 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 			return nil, fmt.Errorf("failed to read uploaded file: %w", readErr)
 		}
 		if len(rawBytes) == 0 {
-			return nil, newRequestError(http.StatusBadRequest, "bad_request", "Uploaded file is empty.")
+			return nil, newRequestError(http.StatusBadRequest, apierr.CodeBadRequest, "Uploaded file is empty.")
 		}
 		if int64(len(rawBytes)) > p.maxUploadBytes {
-			return nil, newRequestError(http.StatusRequestEntityTooLarge, "file_too_large", "Uploaded file exceeds maximum allowed size.")
+			return nil, newRequestError(http.StatusRequestEntityTooLarge, apierr.CodeFileTooLarge, "Uploaded file exceeds maximum allowed size.")
 		}
 
 		payload = &filePayload{
@@ -147,7 +149,7 @@ func (p *Processor) readSingleImagePart(r *http.Request) (*filePayload, error) {
 	}
 
 	if payload == nil {
-		return nil, newRequestError(http.StatusBadRequest, "missing_image", "Missing file field image.")
+		return nil, newRequestError(http.StatusBadRequest, apierr.CodeMissingImage, "Missing file field image.")
 	}
 
 	return payload, nil
@@ -169,7 +171,7 @@ func detectMIMEType(filename, headerContentType string, rawBytes []byte) (string
 		}
 	}
 
-	return "", newRequestError(http.StatusUnsupportedMediaType, "unsupported_media_type", "Uploaded file is not a supported image type.")
+	return "", newRequestError(http.StatusUnsupportedMediaType, apierr.CodeUnsupportedMedia, "Uploaded file is not a supported image type.")
 }
 
 func normalizeMIME(value string) string {
