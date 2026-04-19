@@ -1,7 +1,7 @@
 # Hotdog Check Task Backlog
 
 ## 1. Usage Notes
-- Source of truth: `spec/SPEC.md` (v1.5-draft, 2026-04-19).
+- Source of truth: `spec/SPEC.md` (v1.6-draft, 2026-04-19).
 - Priority levels:
   - `P0`: required for first complete delivery
   - `P1`: required hardening for stable POC operation
@@ -66,6 +66,27 @@
 | T052 | P2 | Add Playwright visual snapshot regression suite for key UI states | T049 | Done | Snapshot tests cover idle/evaluating/hotdog/not-hotdog/error states with deterministic mocks. |
 | T053 | P2 | Capture and commit baseline visual snapshots | T052 | Done | Baseline snapshot artifacts are generated and committed for visual regression checks. |
 | T054 | P2 | Document optional visual regression workflow | T052, T037 | Done | README and SPEC explain how and when to run visual snapshot tests. |
+| T055 | P2 | Create backlog tranche `T055`-`T075` for post-POC hardening and release readiness | T054 | Done | New tasks are explicitly defined with dependencies and done criteria. |
+| T056 | P2 | Align SPEC to v1.6 for security/observability/release operations scope | T055 | Done | SPEC captures new runtime security, metrics, and CI quality expectations. |
+| T057 | P2 | Implement security headers middleware across UI/API responses | T003 | Done | Responses include CSP, nosniff, frame deny, and referrer policy headers. |
+| T058 | P2 | Add integration tests validating security headers | T057, T036 | Done | Tests assert required security headers on representative endpoints. |
+| T059 | P2 | Implement in-process service metrics store | T003 | Done | Metrics collector tracks HTTP and classify counters/duration aggregates. |
+| T060 | P2 | Add HTTP metrics middleware for method/path/status and duration collection | T059, T003 | Done | Request metrics are automatically recorded for all endpoints. |
+| T061 | P2 | Close localization decision as permanently out-of-scope | T056 | Done | SPEC open points remove localization and document explicit non-goal. |
+| T062 | P2 | Instrument classify pipeline with outcome/error/rate-limit metrics | T059, T015, T026 | Done | Classify success, error codes, and local rate-limit events are counted. |
+| T063 | P2 | Expose `GET /metrics` endpoint | T059, T060 | Done | Metrics endpoint returns non-empty Prometheus-style payload. |
+| T064 | P2 | Add integration tests for `/metrics` content and format basics | T063, T036 | Done | Tests validate endpoint availability and key metric lines. |
+| T065 | P2 | Add CI race-detector gate (`go test -race ./...`) | T031, T032 | Done | Pipeline runs race tests and fails on data-race findings. |
+| T066 | P2 | Add CI `govulncheck` gate for Go dependency vulnerabilities | T031, T032 | Done | Pipeline installs and executes govulncheck for the module. |
+| T067 | P2 | Add CI npm dependency audit gate (`npm audit`) | T031, T050 | Done | Pipeline audits npm dependencies with high/critical threshold. |
+| T068 | P2 | Add manual live OpenAI smoke workflow (`workflow_dispatch`) | T031, T013 | Done | Dedicated workflow validates health/readiness/classify with real secret. |
+| T069 | P2 | Document live smoke workflow and required secrets | T068, T037 | Done | Docs describe triggering workflow and secret prerequisites. |
+| T070 | P2 | Add release checklist document for repeatable delivery | T037 | Done | Checklist includes quality, security, runtime, and publication steps. |
+| T071 | P2 | Add baseline changelog for release tracking | T070 | Done | Repository includes changelog with unreleased + initial release entries. |
+| T072 | P2 | Add developer quality command shortcuts for dependency audit | T067, T037 | Done | Package scripts expose repeatable local audit command. |
+| T073 | P2 | Add Dependabot configuration for Go/npm/Actions ecosystems | T031 | Done | Automated dependency update policy is configured in repository. |
+| T074 | P2 | Update implementation plan and README for new hardening tranche | T056, T069, T070 | Done | Plan and README reflect metrics, security, quality gates, and release flow. |
+| T075 | P2 | Update acceptance report to include security/metrics/quality evidence | T058, T064, T065, T066, T067, T074 | Done | Acceptance report captures verification for all new tranche items. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.

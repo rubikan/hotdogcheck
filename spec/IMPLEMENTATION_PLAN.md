@@ -4,7 +4,7 @@
 This plan translates `SPEC.md` into a practical delivery sequence for implementation, testing, and release.
 
 ## 2. Scope Baseline
-Implementation scope is strictly aligned to `spec/SPEC.md` version `1.5-draft` dated `2026-04-19`.
+Implementation scope is strictly aligned to `spec/SPEC.md` version `1.6-draft` dated `2026-04-19`.
 
 ## 3. Delivery Strategy
 - Build vertical slices early to reduce integration risk.
@@ -112,6 +112,21 @@ Goals:
 Exit Criteria:
 - All acceptance criteria met or explicitly tracked as defects.
 - Documentation is complete enough for handoff to another agent/developer.
+
+### M8: Post-POC Hardening and Release Operations
+Goals:
+- Add runtime security headers for UI/API responses.
+- Add `/metrics` endpoint and classify/HTTP service metrics.
+- Expand CI with race, vulnerability, and dependency-audit quality gates.
+- Add manual live OpenAI smoke workflow for secrets-backed validation.
+- Add governance artifacts (release checklist, changelog, dependency update policy).
+
+Exit Criteria:
+- Security headers verified by integration tests.
+- `/metrics` endpoint is available and validated by tests.
+- CI quality/security gates are present and enforced.
+- Manual smoke workflow is documented and runnable via `workflow_dispatch`.
+- Release checklist and changelog exist and are maintained.
 
 ## 6. Cross-Cutting Practices
 - Keep API schemas stable and versioned in code.

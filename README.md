@@ -41,6 +41,7 @@ Optional:
   - `upstream_error`
   - `upstream_timeout`
   - `internal_error`
+- Service metrics are exposed via `GET /metrics` (Prometheus text format).
 
 ## Run Locally
 ```powershell
@@ -54,6 +55,7 @@ App URL:
 Health endpoints:
 - `GET /healthz`
 - `GET /readyz`
+- `GET /metrics`
 
 ## Build
 ```powershell
@@ -88,9 +90,35 @@ Notes:
 - Visual tests compare key UI states to committed Playwright snapshots.
 - They are intentionally optional and not enforced in CI by default to avoid cross-platform font/rendering drift.
 
+Quality/Security checks:
+```powershell
+go test -race ./...
+go install golang.org/x/vuln/cmd/govulncheck@latest
+govulncheck ./...
+npm run audit:deps
+```
+
+Manual live OpenAI smoke (GitHub Actions):
+- Workflow: `.github/workflows/openai-smoke.yml`
+- Trigger: `workflow_dispatch`
+- Required repository secret: `OPENAI_API_KEY`
+- Validates:
+  - server startup
+  - `/healthz` and `/readyz`
+  - one real `POST /api/classify` request
+
 ## Logging
 - Application and request logs are structured JSON.
 - Timestamps are emitted in UTC RFC3339 format.
+- Security headers are set on responses:
+  - `Content-Security-Policy`
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: no-referrer`
+
+## Release Process
+- Release checklist: `spec/RELEASE_CHECKLIST.md`
+- Changelog: `CHANGELOG.md`
 
 ## Docker
 Build image:

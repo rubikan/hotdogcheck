@@ -1,7 +1,7 @@
 # Hotdog Check Specification
 
 ## 0. Document Metadata
-- Version: 1.5-draft
+- Version: 1.6-draft
 - Date: 2026-04-19
 - Purpose: Implementation baseline for agentic coding
 
@@ -27,6 +27,7 @@ The document is intentionally explicit so coding agents can implement, test, and
   - test
   - build
   - browser E2E tests for core UI upload/classification states
+  - quality/security checks
   - Docker image build
   - push image to GitHub Container Registry (GHCR) on default branch pushes
 - Optional visual snapshot regression tests for key UI states.
@@ -140,12 +141,23 @@ The UI MUST display a clear, non-technical error message for:
 
 The user MUST be able to retry without page reload.
 
+### 6.4 Runtime Observability
+- Backend MUST expose service metrics at `GET /metrics`.
+- Metrics output SHOULD be compatible with Prometheus text exposition.
+- Metrics MUST include at least:
+  - HTTP request counts by method/path/status
+  - HTTP request duration aggregates by method/path
+  - classify outcome counts (`hotdog`/`not_hotdog`)
+  - classify error counts by `error.code`
+  - local classify rate-limit count
+
 ## 7. HTTP/API Contract
 ### 7.1 Endpoints
 - `GET /` returns HTML UI.
 - `POST /api/classify` accepts one image and returns classification.
 - `GET /healthz` returns liveness status.
 - `GET /readyz` returns readiness status.
+- `GET /metrics` returns service metrics.
 
 ### 7.2 Request: `POST /api/classify`
 - Content-Type: `multipart/form-data`
@@ -249,6 +261,11 @@ Backend MUST enforce deterministic machine-readable output from model:
 - Upload rate limit values MUST be configurable via environment variables.
 - API key MUST never be exposed to frontend.
 - Logs MUST NOT contain raw image bytes or secrets.
+- Responses SHOULD include hardened security headers:
+  - `Content-Security-Policy`
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: no-referrer`
 
 ## 10. Technical Architecture
 ### 10.1 Backend
@@ -307,10 +324,19 @@ Startup MUST fail fast with clear log message if required variables are missing.
 Pipeline MUST include at least:
 1. Setup Go toolchain with version `1.26+`
 2. Go test (`go test ./...`)
-3. Go build
-4. Browser E2E tests for the upload/classification flow
-5. Docker image build
-6. GHCR push (default branch push only)
+3. Go race test (`go test -race ./...`)
+4. Go build
+5. Browser E2E tests for the upload/classification flow
+6. Security checks (`govulncheck` and dependency audit)
+7. Docker image build
+8. GHCR push (default branch push only)
+
+### 13.5 Manual Smoke Workflow
+- Repository SHOULD provide a manual `workflow_dispatch` smoke workflow that runs live checks against OpenAI using repository secrets.
+- Smoke workflow SHOULD verify:
+  - server startup
+  - `/healthz` and `/readyz`
+  - one real `/api/classify` request
 
 ### 13.3 Image Naming and Tagging
 - Registry target MUST be `ghcr.io/<owner>/<repo>`.
@@ -341,12 +367,21 @@ The implementation is accepted only if all criteria below are met.
 - GIF uploads are classified using first frame only.
 - `/healthz` reports liveness of the Go API process.
 - `/readyz` reports readiness only when OpenAI API connectivity is available.
+- `/metrics` returns non-empty metric payload.
 
 ### 14.3 Operational Acceptance
 - App starts via Docker and serves UI/API.
 - `/healthz` returns success when app is healthy.
 - `/readyz` returns success only when end-to-end readiness is available.
 - CI workflow runs successfully on PR and on default branch push.
+- CI includes race/security checks (`go test -race`, `govulncheck`, dependency audit).
+
+### 14.6 Security Header Acceptance
+- `GET /` and API endpoints include security headers:
+  - `Content-Security-Policy`
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: no-referrer`
 
 ### 14.4 UI Automation Acceptance
 - Automated browser tests MUST verify the upload flow against the running application.
@@ -367,6 +402,6 @@ The implementation is accepted only if all criteria below are met.
 - Visual snapshots MAY run as optional local checks instead of mandatory CI gates.
 - Snapshot tests SHOULD use deterministic mocked `/api/classify` responses.
 
-## 15. Open Points (For Future Iteration)
-Not required for this version, but candidates for next revision:
-- optional localization
+## 15. Open Points
+No open points for this version.
+Localization is explicitly out of scope and will not be implemented.

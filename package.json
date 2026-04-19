@@ -6,7 +6,8 @@
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:visual": "playwright test e2e/visual-regression.spec.js",
-    "test:e2e:visual:update": "playwright test e2e/visual-regression.spec.js --update-snapshots"
+    "test:e2e:visual:update": "playwright test e2e/visual-regression.spec.js --update-snapshots",
+    "audit:deps": "npm audit --audit-level=high"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"

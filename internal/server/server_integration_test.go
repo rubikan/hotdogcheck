@@ -7,9 +7,11 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"hotdogcheck/internal/apierr"
@@ -84,6 +86,31 @@ func TestReadyzFailure(t *testing.T) {
 	app.Router().ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected status 503, got %d", recorder.Code)
+	}
+}
+
+func TestSecurityHeadersPresent(t *testing.T) {
+	app := newTestServer(t, stubReadinessChecker{}, stubClassifier{
+		response: &openai.Classification{Result: "hotdog", Model: "test-model"},
+	})
+
+	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	recorder := httptest.NewRecorder()
+
+	app.Router().ServeHTTP(recorder, request)
+
+	if recorder.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("expected X-Content-Type-Options nosniff header")
+	}
+	if recorder.Header().Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("expected X-Frame-Options DENY header")
+	}
+	if recorder.Header().Get("Referrer-Policy") != "no-referrer" {
+		t.Fatalf("expected Referrer-Policy no-referrer header")
+	}
+	csp := recorder.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "default-src 'self'") {
+		t.Fatalf("expected CSP header, got %q", csp)
 	}
 }
 
@@ -176,6 +203,67 @@ func TestClassifyRejectsUnknownErrorCodeFromDependencies(t *testing.T) {
 	}
 	if payload.Error.Code != apierr.CodeInternalError {
 		t.Fatalf("unexpected error code: %s", payload.Error.Code)
+	}
+}
+
+func TestMetricsEndpointIncludesHTTPAndClassifyMetrics(t *testing.T) {
+	app := newTestServer(t, stubReadinessChecker{}, stubClassifier{
+		response: &openai.Classification{Result: "hotdog", Model: "gpt-4.1-mini"},
+	})
+
+	healthReq := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	healthRec := httptest.NewRecorder()
+	app.Router().ServeHTTP(healthRec, healthReq)
+	if healthRec.Code != http.StatusOK {
+		t.Fatalf("expected healthz status 200, got %d", healthRec.Code)
+	}
+
+	classifyReq := multipartClassifyRequest(t, buildPNG(t))
+	classifyRec := httptest.NewRecorder()
+	app.Router().ServeHTTP(classifyRec, classifyReq)
+	if classifyRec.Code != http.StatusOK {
+		t.Fatalf("expected classify status 200, got %d", classifyRec.Code)
+	}
+
+	app.classifier = stubClassifier{
+		err: &openai.ClassifyError{
+			Status:  http.StatusBadGateway,
+			Code:    apierr.CodeUpstreamError,
+			Message: "upstream failed",
+		},
+	}
+	errorReq := multipartClassifyRequest(t, buildPNG(t))
+	errorRec := httptest.NewRecorder()
+	app.Router().ServeHTTP(errorRec, errorReq)
+	if errorRec.Code != http.StatusBadGateway {
+		t.Fatalf("expected classify error status 502, got %d", errorRec.Code)
+	}
+
+	metricsReq := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	metricsRec := httptest.NewRecorder()
+	app.Router().ServeHTTP(metricsRec, metricsReq)
+	if metricsRec.Code != http.StatusOK {
+		t.Fatalf("expected metrics status 200, got %d", metricsRec.Code)
+	}
+	if !strings.Contains(metricsRec.Header().Get("Content-Type"), "text/plain") {
+		t.Fatalf("expected text/plain metrics content type, got %q", metricsRec.Header().Get("Content-Type"))
+	}
+
+	bodyBytes, err := io.ReadAll(metricsRec.Body)
+	if err != nil {
+		t.Fatalf("failed to read metrics body: %v", err)
+	}
+	body := string(bodyBytes)
+	assertContains(t, body, "hotdogcheck_http_requests_total")
+	assertContains(t, body, "hotdogcheck_http_request_duration_ms_total")
+	assertContains(t, body, "hotdogcheck_classify_outcomes_total{result=\"hotdog\"} 1")
+	assertContains(t, body, "hotdogcheck_classify_errors_total{code=\"upstream_error\"} 1")
+}
+
+func assertContains(t *testing.T, body, expected string) {
+	t.Helper()
+	if !strings.Contains(body, expected) {
+		t.Fatalf("expected body to contain %q\nbody:\n%s", expected, body)
 	}
 }
 

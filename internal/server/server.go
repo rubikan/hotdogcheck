@@ -35,6 +35,7 @@ type Server struct {
 	router            chi.Router
 	readiness         readinessChecker
 	classifier        imageClassifier
+	metrics           *serviceMetrics
 	classifyBodyLimit int64
 	uploadRateLimiter *ratelimit.SlidingWindowLimiter
 	templateRenderer  *templateRenderer
@@ -53,6 +54,7 @@ func New(cfg config.Config, checker readinessChecker) (*Server, error) {
 		router:            chi.NewRouter(),
 		readiness:         checker,
 		classifier:        openai.NewClassifier(cfg.OpenAIAPIKey, cfg.OpenAIModel, cfg.OpenAITimeoutSeconds, cfg.OpenAIMaxOutputTokens),
+		metrics:           newServiceMetrics(),
 		classifyBodyLimit: classifyBodyLimitBytes(cfg.MaxUploadMB),
 		uploadRateLimiter: ratelimit.NewSlidingWindowLimiter(cfg.RateLimitUploadsPerWindow, cfg.RateLimitWindowSeconds),
 		templateRenderer:  renderer,
@@ -72,11 +74,14 @@ func (s *Server) registerRoutes() {
 	s.router.Use(middleware.RequestID)
 	s.router.Use(middleware.RealIP)
 	s.router.Use(middleware.Recoverer)
+	s.router.Use(securityHeadersMiddleware)
+	s.router.Use(metricsMiddleware(s.metrics))
 	s.router.Use(requestLoggingMiddleware)
 
 	s.router.Get("/", s.handleIndex)
 	s.router.Get("/healthz", s.handleHealthz)
 	s.router.Get("/readyz", s.handleReadyz)
+	s.router.Get("/metrics", s.metrics.metricsHandler)
 	s.router.Post("/api/classify", s.handleClassify)
 }
 
@@ -113,6 +118,8 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 		if retryAfterSeconds > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds))
 		}
+		s.metrics.incClassifyRateLimited()
+		s.metrics.incClassifyError(apierr.CodeRateLimited)
 		writeError(w, r, http.StatusTooManyRequests, apierr.CodeRateLimited, "Upload rate limit reached. Please retry later.")
 		return
 	}
@@ -121,10 +128,12 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var requestErr *upload.RequestError
 		if errors.As(err, &requestErr) {
+			s.metrics.incClassifyError(requestErr.Code)
 			writeError(w, r, requestErr.Status, requestErr.Code, requestErr.Message)
 			return
 		}
 
+		s.metrics.incClassifyError(apierr.CodeInternalError)
 		writeError(w, r, http.StatusInternalServerError, apierr.CodeInternalError, "Failed to process uploaded image.")
 		return
 	}
@@ -133,13 +142,17 @@ func (s *Server) handleClassify(w http.ResponseWriter, r *http.Request) {
 	if classifyErr != nil {
 		var providerErr *openai.ClassifyError
 		if errors.As(classifyErr, &providerErr) {
+			s.metrics.incClassifyError(providerErr.Code)
 			writeError(w, r, providerErr.Status, providerErr.Code, providerErr.Message)
 			return
 		}
 
+		s.metrics.incClassifyError(apierr.CodeInternalError)
 		writeError(w, r, http.StatusInternalServerError, apierr.CodeInternalError, "Failed to classify image.")
 		return
 	}
+
+	s.metrics.incClassifyOutcome(classification.Result)
 
 	requestID := middleware.GetReqID(r.Context())
 	writeJSON(w, http.StatusOK, map[string]string{

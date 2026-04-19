@@ -1,0 +1,76 @@
+name: OpenAI Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      openai_model:
+        description: "OpenAI model to use for smoke classify request"
+        required: false
+        default: "gpt-4.1-mini"
+
+jobs:
+  smoke:
+    name: Live OpenAI Smoke Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Validate OpenAI secret
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "${OPENAI_API_KEY}" ]; then
+            echo "OPENAI_API_KEY secret is not configured."
+            exit 1
+          fi
+
+      - name: Start server and run smoke checks
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ inputs.openai_model }}
+          PORT: "18081"
+        run: |
+          set -euo pipefail
+
+          go run ./cmd/hotdogcheck > smoke-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill ${SERVER_PID} >/dev/null 2>&1 || true' EXIT
+
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:${PORT}/healthz" >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS "http://127.0.0.1:${PORT}/healthz" >/dev/null
+          curl -fsS "http://127.0.0.1:${PORT}/readyz" >/dev/null
+
+          RESPONSE=$(curl -fsS \
+            -F "image=@internal/upload/testdata/corpus/sample.png;type=image/png" \
+            "http://127.0.0.1:${PORT}/api/classify")
+
+          RESULT=$(echo "${RESPONSE}" | jq -r '.result')
+          if [ "${RESULT}" != "hotdog" ] && [ "${RESULT}" != "not_hotdog" ]; then
+            echo "Unexpected classify result: ${RESULT}"
+            echo "Raw response: ${RESPONSE}"
+            exit 1
+          fi
+
+      - name: Upload smoke logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openai-smoke-logs
+          path: smoke-server.log
+          if-no-files-found: ignore
