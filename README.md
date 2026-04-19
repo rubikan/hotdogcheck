@@ -2,6 +2,9 @@
 
 Hotdog Check is a Go web app that classifies one uploaded image as `hotdog` or `not_hotdog` using the OpenAI Responses API.
 
+## AI Disclaimer
+This software has been written fully with AI. It is an experiment working with SDD (specification driven development) Using GPT-5.3-Codex. You're free to use this software (in case you desparately need a software to check pictures of hotdogs), but I make no guarantee for the state, security or anything in this code.
+
 ## Requirements
 - Go `1.26+`
 - OpenAI API key
