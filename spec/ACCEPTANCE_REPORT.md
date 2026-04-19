@@ -1,7 +1,7 @@
 # Hotdog Check Acceptance Report
 
-- Date: 2026-04-18
-- Scope baseline: `spec/SPEC.md` (v1.4-draft)
+- Date: 2026-04-19
+- Scope baseline: `spec/SPEC.md` (v1.5-draft)
 - Verification snapshot: `main` branch local workspace
 
 ## Summary
@@ -13,6 +13,7 @@
   - `go test ./...` passed
   - `go build ./...` passed
   - `npm run test:e2e` passed
+  - `npm run test:e2e:visual` passed (with `VISUAL_REGRESSION=1`)
 
 ## Spec Section 14 Mapping
 
@@ -51,6 +52,10 @@
   - success overlay for `not_hotdog`
   - error state with retry path
 - `/api/classify` is mocked in browser tests for deterministic runs.
+
+### 14.5 Visual Regression Acceptance (Optional)
+- Visual snapshots are maintained for idle/evaluating/hotdog/not-hotdog/error states.
+- Snapshot baselines are committed for deterministic local regression checks.
 
 ## Residual Notes
 - Local Docker daemon was not available in this workstation session, so runtime container checks are validated via CI workflow steps rather than local execution.

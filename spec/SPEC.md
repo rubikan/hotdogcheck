@@ -1,8 +1,8 @@
 # Hotdog Check Specification
 
 ## 0. Document Metadata
-- Version: 1.4-draft
-- Date: 2026-04-18
+- Version: 1.5-draft
+- Date: 2026-04-19
 - Purpose: Implementation baseline for agentic coding
 
 ## 1. Goal
@@ -29,6 +29,7 @@ The document is intentionally explicit so coding agents can implement, test, and
   - browser E2E tests for core UI upload/classification states
   - Docker image build
   - push image to GitHub Container Registry (GHCR) on default branch pushes
+- Optional visual snapshot regression tests for key UI states.
 
 ### 2.2 Out of Scope
 - User accounts, authentication, authorization, roles.
@@ -355,6 +356,16 @@ The implementation is accepted only if all criteria below are met.
   - successful `not_hotdog` result overlay
   - error state with retry path
 - UI automation tests MAY mock `/api/classify` responses to keep runs deterministic and independent of live upstream AI responses.
+
+### 14.5 Visual Regression Acceptance (Optional)
+- The project SHOULD maintain Playwright visual snapshots for key UI states:
+  - idle page state
+  - evaluating state
+  - hotdog result overlay
+  - not-hotdog result overlay
+  - error with retry state
+- Visual snapshots MAY run as optional local checks instead of mandatory CI gates.
+- Snapshot tests SHOULD use deterministic mocked `/api/classify` responses.
 
 ## 15. Open Points (For Future Iteration)
 Not required for this version, but candidates for next revision:

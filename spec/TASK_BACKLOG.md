@@ -1,7 +1,7 @@
 # Hotdog Check Task Backlog
 
 ## 1. Usage Notes
-- Source of truth: `spec/SPEC.md` (v1.4-draft, 2026-04-18).
+- Source of truth: `spec/SPEC.md` (v1.5-draft, 2026-04-19).
 - Priority levels:
   - `P0`: required for first complete delivery
   - `P1`: required hardening for stable POC operation
@@ -63,6 +63,9 @@
 | T049 | P2 | Add Playwright-based browser E2E suite for core UI flow | T021, T022, T023, T024 | Done | Browser tests cover evaluating state, both result overlays, and error+retry behavior. |
 | T050 | P2 | Integrate UI E2E suite into CI workflow | T049, T031 | Done | GitHub Actions runs E2E tests and publishes artifacts for failures. |
 | T051 | P2 | Update spec/docs for mandatory UI automation acceptance | T049, T050 | Done | SPEC/README/plan/acceptance docs include E2E coverage requirements and run instructions. |
+| T052 | P2 | Add Playwright visual snapshot regression suite for key UI states | T049 | Done | Snapshot tests cover idle/evaluating/hotdog/not-hotdog/error states with deterministic mocks. |
+| T053 | P2 | Capture and commit baseline visual snapshots | T052 | Done | Baseline snapshot artifacts are generated and committed for visual regression checks. |
+| T054 | P2 | Document optional visual regression workflow | T052, T037 | Done | README and SPEC explain how and when to run visual snapshot tests. |
 
 ## 3. Suggested Execution Order
 1. Complete `T001` to `T020` first to establish backend core and AI pipeline.

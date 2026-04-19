@@ -76,6 +76,18 @@ Notes:
 - E2E tests boot the Go server locally and mock `/api/classify` responses in the browser.
 - No live OpenAI request is required during E2E execution.
 
+Visual snapshot tests (optional, local):
+```powershell
+$env:VISUAL_REGRESSION="1"
+npm run test:e2e:visual:update
+npm run test:e2e:visual
+Remove-Item Env:VISUAL_REGRESSION
+```
+
+Notes:
+- Visual tests compare key UI states to committed Playwright snapshots.
+- They are intentionally optional and not enforced in CI by default to avoid cross-platform font/rendering drift.
+
 ## Logging
 - Application and request logs are structured JSON.
 - Timestamps are emitted in UTC RFC3339 format.
